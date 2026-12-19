@@ -15,7 +15,7 @@ class ApiModelsTest {
     @Test
     fun defaultModels_includeAllFourAndExcludeLtx() {
         val ids = StudioPresets.defaultModels.map { it.id }
-        assertEquals(listOf("seedance25", "happywan_prime", "kling_4_5", "pixverse_v7"), ids)
+        assertEquals(listOf("seedance26", "happywan_prime", "kling_4_5", "pixverse_v7"), ids)
         assertTrue(StudioPresets.defaultModels.none { it.id.contains("ltx", ignoreCase = true) })
     }
 

@@ -97,12 +97,12 @@ fun StudioScreen(viewModel: StudioViewModel) {
                 title = {
                     Column {
                         Text(
-                            text = "Seedance 2.5 Studio",
+                            text = "Open Generative Video Models",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Seedance 2.5 • HappyWan Prime • Kling 4.5 • PixVerse V7",
+                            text = "Seedance 2.6 • HappyWan Prime • Kling 4.5 • PixVerse V7",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

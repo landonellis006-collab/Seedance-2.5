@@ -103,7 +103,7 @@ fun GenerateTab(
                             color = CinemaAmber,
                         )
                         Text(
-                            "Connect to your Seedance 2.5 Studio backend to name your API keys and generate videos.",
+                            "Connect to your Open Generative Video Models backend to name your API keys and generate videos.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -288,6 +288,13 @@ fun GenerateTab(
                             label = { Text(preset.label) },
                         )
                     }
+                }
+                if (state.selectedProvider == "seedance26") {
+                    Text(
+                        "Note: Seedance 2.6 supports 720p, 1080p, and native 4K (10-bit). 480p selections auto-upgrade to 720p.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CinemaAmber,
+                    )
                 }
                 if (state.selectedProvider == "kling_4_5") {
                     Text(

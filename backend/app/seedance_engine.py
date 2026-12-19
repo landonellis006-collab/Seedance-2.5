@@ -1,4 +1,4 @@
-"""Seedance 2.5 engine (BytePlus ModelArk / Volcengine Ark-compatible API)."""
+"""Seedance 2.6 engine (BytePlus ModelArk / Volcengine Ark-compatible API)."""
 
 from __future__ import annotations
 
@@ -18,15 +18,20 @@ from .http_utils import (
     file_to_data_url,
     sleep_interruptible,
 )
-from .interpolation import interpolate_segment, stitch_segments
+from .interpolation import extract_last_frame, interpolate_segment, stitch_segments
 from .models import GenerateRequest, GenerationPlan, JobStatus
 
 logger = logging.getLogger(__name__)
 ProgressCallback = Callable[[JobStatus, float, str, int], None]
 
 
-class Seedance25Engine:
-    """POST /contents/generations/tasks, GET /contents/generations/tasks/{id}, DELETE to cancel."""
+class Seedance26Engine:
+    """POST /contents/generations/tasks, GET /contents/generations/tasks/{id}, DELETE to cancel.
+
+    Supports Flagship (dreamina-seedance-2-6-261215: 720p/1080p/4k) and Flash
+    (dreamina-seedance-2-6-flash-261215: 720p/1080p) with native last-frame chaining
+    plus automatic FFmpeg last-frame fallback if a proxy omits last_frame_url.
+    """
 
     def __init__(self, settings: Settings, http_client: httpx.Client | None = None) -> None:
         self.settings = settings
@@ -49,13 +54,13 @@ class Seedance25Engine:
         progress_cb: ProgressCallback,
         cancel_event: threading.Event,
     ) -> Path:
-        p_cfg = self.settings.get_provider("seedance25")
+        p_cfg = self.settings.get_provider("seedance26")
         base_url = p_cfg.base_url.rstrip("/")
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         total_segments = len(plan.segments)
         processed_segments: list[Path] = []
 
-        with tempfile.TemporaryDirectory(prefix="studio_seedance_") as work_raw:
+        with tempfile.TemporaryDirectory(prefix="studio_seedance26_") as work_raw:
             work = Path(work_raw)
             prev_last_frame_url: str | None = None
 
@@ -105,7 +110,7 @@ class Seedance25Engine:
                 progress_cb(
                     JobStatus.GENERATING,
                     round(seg_base, 3),
-                    f"Submitting Seedance 2.5 task {seg.index + 1}/{total_segments} ({seg_duration}s {plan.resolution_tier})...",
+                    f"Submitting Seedance 2.6 task {seg.index + 1}/{total_segments} ({seg_duration}s {plan.resolution_tier})...",
                     seg.index + 1,
                 )
 
@@ -116,11 +121,11 @@ class Seedance25Engine:
                     timeout=60.0,
                 )
                 if create_resp.status_code >= 400:
-                    raise RuntimeError(f"Seedance 2.5 task creation failed: {extract_error_message(create_resp)}")
+                    raise RuntimeError(f"Seedance 2.6 task creation failed: {extract_error_message(create_resp)}")
 
                 task_id = create_resp.json().get("id")
                 if not task_id:
-                    raise RuntimeError("Seedance 2.5 response did not include a task id.")
+                    raise RuntimeError("Seedance 2.6 response did not include a task id.")
 
                 poll_deadline = time.monotonic() + self.settings.task_timeout_seconds
                 poll_count = 0
@@ -132,7 +137,7 @@ class Seedance25Engine:
                         self._cancel_remote_task(client, base_url, headers, task_id)
                         raise InterruptedError("Generation cancelled by user.")
                     if time.monotonic() > poll_deadline:
-                        raise RuntimeError(f"Seedance 2.5 task {task_id} timed out.")
+                        raise RuntimeError(f"Seedance 2.6 task {task_id} timed out.")
 
                     poll_resp = client.get(
                         f"{base_url}/contents/generations/tasks/{task_id}",
@@ -143,7 +148,7 @@ class Seedance25Engine:
                         sleep_interruptible(max(5.0, self.settings.poll_interval_seconds), cancel_event)
                         continue
                     if poll_resp.status_code >= 400:
-                        raise RuntimeError(f"Seedance 2.5 status check failed: {extract_error_message(poll_resp)}")
+                        raise RuntimeError(f"Seedance 2.6 status check failed: {extract_error_message(poll_resp)}")
 
                     data = poll_resp.json()
                     remote_status = str(data.get("status", "")).lower()
@@ -152,7 +157,7 @@ class Seedance25Engine:
                     progress_cb(
                         JobStatus.GENERATING,
                         round(seg_base + seg_span * frac, 3),
-                        f"Seedance 2.5 task {seg.index + 1}/{total_segments}: {remote_status or 'polling'}...",
+                        f"Seedance 2.6 task {seg.index + 1}/{total_segments}: {remote_status or 'polling'}...",
                         seg.index + 1,
                     )
 
@@ -161,18 +166,24 @@ class Seedance25Engine:
                         video_url = task_content.get("video_url")
                         next_last_frame_url = task_content.get("last_frame_url")
                         if not video_url:
-                            raise RuntimeError(f"Seedance 2.5 task {task_id} succeeded without content.video_url.")
+                            raise RuntimeError(f"Seedance 2.6 task {task_id} succeeded without content.video_url.")
                         break
                     if remote_status in {"failed", "cancelled", "expired"}:
                         err_info = data.get("error") or {}
                         err_msg = err_info.get("message") if isinstance(err_info, dict) else str(err_info)
-                        raise RuntimeError(f"Seedance 2.5 task {task_id} ended '{remote_status}': {err_msg or 'no detail'}")
+                        raise RuntimeError(f"Seedance 2.6 task {task_id} ended '{remote_status}': {err_msg or 'no detail'}")
 
                     sleep_interruptible(self.settings.poll_interval_seconds, cancel_event)
 
-                raw_seg = work / f"seedance_seg_{seg.index:03d}.mp4"
-                download_video_file(client, video_url, raw_seg, cancel_event, label="Seedance 2.5")
-                prev_last_frame_url = next_last_frame_url
+                raw_seg = work / f"seedance26_seg_{seg.index:03d}.mp4"
+                download_video_file(client, video_url, raw_seg, cancel_event, label="Seedance 2.6")
+                if seg.index < total_segments - 1:
+                    if next_last_frame_url:
+                        prev_last_frame_url = next_last_frame_url
+                    else:
+                        frame_png = work / f"seedance26_last_{seg.index:03d}.png"
+                        extract_last_frame(self.settings, raw_seg, frame_png, cancel_event=cancel_event)
+                        prev_last_frame_url = file_to_data_url(frame_png)
 
                 if plan.target_fps > plan.native_fps:
                     progress_cb(
@@ -181,7 +192,7 @@ class Seedance25Engine:
                         f"Interpolating segment {seg.index + 1}/{total_segments} to {plan.target_fps} fps...",
                         seg.index + 1,
                     )
-                    interp_seg = work / f"seedance_seg_{seg.index:03d}_interp.mp4"
+                    interp_seg = work / f"seedance26_seg_{seg.index:03d}_interp.mp4"
                     interpolate_segment(
                         self.settings, raw_seg, interp_seg, plan.native_fps, plan.target_fps, plan.interpolation, cancel_event
                     )
@@ -192,7 +203,7 @@ class Seedance25Engine:
             progress_cb(
                 JobStatus.STITCHING,
                 0.92,
-                f"Stitching {len(processed_segments)} Seedance 2.5 segment(s) into {plan.target_fps} fps MP4...",
+                f"Stitching {len(processed_segments)} Seedance 2.6 segment(s) into {plan.target_fps} fps MP4...",
                 total_segments,
             )
             stitch_segments(self.settings, processed_segments, output_path, plan.target_fps, req.generate_audio, cancel_event)
@@ -208,10 +219,10 @@ class Seedance25Engine:
         progress_cb: ProgressCallback,
         cancel_event: threading.Event,
     ) -> Path:
-        env_name, api_key = self.settings.resolve_provider_api_key("seedance25", req.api_key_env_override)
+        env_name, api_key = self.settings.resolve_provider_api_key("seedance26", req.api_key_env_override)
         if not api_key:
             raise RuntimeError(
-                f"Environment variable '{env_name}' is not set on the server for Seedance 2.5. "
+                f"Environment variable '{env_name}' is not set on the server for Seedance 2.6. "
                 f"Export {env_name}=<your-key> on the backend host (never commit or paste secrets in chat)."
             )
         if self._injected_client is not None:

@@ -11,16 +11,16 @@ from .happywan_engine import HappyWanPrimeEngine
 from .kling_engine import Kling45Engine
 from .models import GenerateRequest, GenerationPlan
 from .pixverse_engine import PixVerseV7Engine
-from .seedance_engine import Seedance25Engine
+from .seedance_engine import Seedance26Engine
 
 
 class MultiProviderRouter:
-    """Dispatches generate() calls cleanly to Seedance 2.5, HappyWan Prime, Kling 4.5, PixVerse V7, or Demo."""
+    """Dispatches generate() calls cleanly to Seedance 2.6, HappyWan Prime, Kling 4.5, PixVerse V7, or Demo."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.engines: dict[ProviderId, object] = {
-            "seedance25": Seedance25Engine(settings),
+            "seedance26": Seedance26Engine(settings),
             "happywan_prime": HappyWanPrimeEngine(settings),
             "kling_4_5": Kling45Engine(settings),
             "pixverse_v7": PixVerseV7Engine(settings),

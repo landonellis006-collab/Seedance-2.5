@@ -59,7 +59,7 @@ fun AgentTab(
 ) {
     val listState = rememberLazyListState()
     val quickPrompts = listOf(
-        "60s sci-fi trailer on Seedance 2.5 at 60 fps",
+        "60s 4K sci-fi trailer on Seedance 2.6 at 60 fps",
         "90s anime ocean battle on HappyWan Prime",
         "120s neon detective chase on Kling 4.5 at 144 fps",
         "60s vertical 2K reel on PixVerse V7",

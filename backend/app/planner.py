@@ -44,6 +44,16 @@ def map_resolution_tier(provider: ProviderId, width: int, height: int) -> tuple[
     short_edge = min(width, height)
     warnings: list[str] = []
 
+    if provider == "seedance26":
+        # Seedance 2.6 Flagship supports 720p (8-bit), 1080p (10-bit), and native 4k (10-bit); 480p is discontinued.
+        if short_edge >= 1800:
+            return "4k", warnings
+        if short_edge >= 900:
+            return "1080p", warnings
+        if short_edge <= 576:
+            warnings.append("Seedance 2.6 dropped 480p output; 480p request mapped to 720p.")
+        return "720p", warnings
+
     if provider == "pixverse_v7":
         if short_edge >= 1200:
             return "2k", warnings
@@ -61,7 +71,7 @@ def map_resolution_tier(provider: ProviderId, width: int, height: int) -> tuple[
             warnings.append("Kling 4.5 Preview supports 480p and 1080p only; 720p request mapped to 1080p.")
         return "1080p", warnings
 
-    # Seedance 2.5, HappyWan Prime, and Demo support 480p / 720p / 1080p.
+    # HappyWan Prime and Demo support 480p / 720p / 1080p.
     if short_edge <= 576:
         return "480p", warnings
     if short_edge <= 850:
@@ -80,7 +90,7 @@ def build_generation_plan(req: GenerateRequest, settings: Settings) -> Generatio
     """Compute balanced segment schedule, tier/ratio mapping, and honest warnings for any provider."""
     provider: ProviderId = req.provider or settings.default_provider
     if provider == "demo" and not settings.enable_demo_provider:
-        raise ValueError("Demo provider is disabled on this server. Pick one of: seedance25, happywan_prime, kling_4_5, pixverse_v7.")
+        raise ValueError("Demo provider is disabled on this server. Pick one of: seedance26, happywan_prime, kling_4_5, pixverse_v7.")
 
     cfg = settings.get_provider(provider)
     env_name, secret_val = settings.resolve_provider_api_key(provider, req.api_key_env_override)

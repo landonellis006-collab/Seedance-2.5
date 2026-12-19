@@ -1,5 +1,5 @@
 """AI Director Chatbot Agent for planning long-form 4-120s videos across all 4 models:
-Seedance 2.5, HappyWan Prime, Kling 4.5, and PixVerse V7.
+Seedance 2.6, HappyWan Prime, Kling 4.5, and PixVerse V7.
 
 Uses any OpenAI-compatible /chat/completions endpoint when the env var named by
 CHATBOT_API_KEY_ENV (default: OPENAI_API_KEY) is set on the server. When no LLM key
@@ -27,19 +27,19 @@ from .planner import split_integer_duration_chunks
 logger = logging.getLogger(__name__)
 
 _PROVIDER_KEYWORDS: tuple[tuple[ProviderId, tuple[str, ...]], ...] = (
-    ("seedance25", ("seedance", "dreamina", "modelark", "ark")),
+    ("seedance26", ("seedance", "dreamina", "modelark", "ark")),
     ("happywan_prime", ("happywan", "happy wan", "wan 4", "wan4", "dashscope")),
     ("kling_4_5", ("kling", "kuaishou")),
     ("pixverse_v7", ("pixverse", "pix verse", "v7")),
 )
 
 _RESOLUTION_MAP: dict[str, dict[str, tuple[int, int]]] = {
-    "16:9": {"480p": (854, 480), "720p": (1280, 720), "1080p": (1920, 1080), "2k": (2560, 1440)},
-    "9:16": {"480p": (480, 854), "720p": (720, 1280), "1080p": (1080, 1920), "2k": (1440, 2560)},
-    "1:1": {"480p": (480, 480), "720p": (720, 720), "1080p": (1080, 1080), "2k": (1440, 1440)},
-    "21:9": {"480p": (1120, 480), "720p": (1680, 720), "1080p": (2520, 1080), "2k": (2560, 1080)},
-    "4:3": {"480p": (640, 480), "720p": (960, 720), "1080p": (1440, 1080), "2k": (1920, 1440)},
-    "3:4": {"480p": (480, 640), "720p": (720, 960), "1080p": (1080, 1440), "2k": (1440, 1920)},
+    "16:9": {"480p": (854, 480), "720p": (1280, 720), "1080p": (1920, 1080), "2k": (2560, 1440), "4k": (3840, 2160)},
+    "9:16": {"480p": (480, 854), "720p": (720, 1280), "1080p": (1080, 1920), "2k": (1440, 2560), "4k": (2160, 3840)},
+    "1:1": {"480p": (480, 480), "720p": (720, 720), "1080p": (1080, 1080), "2k": (1440, 1440), "4k": (2160, 2160)},
+    "21:9": {"480p": (1120, 480), "720p": (1680, 720), "1080p": (2520, 1080), "2k": (2560, 1080), "4k": (3840, 1646)},
+    "4:3": {"480p": (640, 480), "720p": (960, 720), "1080p": (1440, 1080), "2k": (1920, 1440), "4k": (2880, 2160)},
+    "3:4": {"480p": (480, 640), "720p": (720, 960), "1080p": (1080, 1440), "2k": (1440, 1920), "4k": (2160, 2880)},
 }
 
 
@@ -93,12 +93,17 @@ def _detect_aspect_ratio(text: str) -> str:
 
 def _detect_resolution(text: str, provider: ProviderId) -> str:
     lower = text.lower()
+    if "4k" in lower or "2160" in lower or "uhd" in lower:
+        if provider == "seedance26":
+            return "4k"
+        return "2k" if provider == "pixverse_v7" else "1080p"
     if "2k" in lower or "1440" in lower:
         return "2k" if provider == "pixverse_v7" else "1080p"
     if "1080" in lower or "fhd" in lower or "full hd" in lower:
         return "1080p"
     if "480" in lower or "draft" in lower:
-        return "480p"
+        # Seedance 2.6 discontinued 480p output.
+        return "720p" if provider == "seedance26" else "480p"
     if provider == "kling_4_5":
         # Kling 4.5 Preview supports 480p and 1080p only.
         return "1080p"
@@ -113,7 +118,7 @@ def _extract_core_subject(text: str) -> str:
         flags=re.IGNORECASE,
     )
     cleaned = re.sub(
-        r"\b(seedance\s*2\.?5|happy\s*wan(?:\s*prime)?|kling\s*4\.?5(?:\s*preview)?|pixverse\s*v?7|480p|720p|1080p|2k|1440p|\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|fps|hz))\b",
+        r"\b(seedance\s*2\.?[56]|happy\s*wan(?:\s*prime)?|kling\s*4\.?5(?:\s*preview)?|pixverse\s*v?7|480p|720p|1080p|2k|1440p|4k|2160p|uhd|\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|fps|hz))\b",
         " ",
         cleaned,
         flags=re.IGNORECASE,
@@ -204,7 +209,7 @@ def _build_local_plan(req: AgentChatRequest, settings: Settings) -> AgentChatRes
 
 def _system_prompt(settings: Settings, preferred: ProviderId | None) -> str:
     specs = []
-    for pid in ("seedance25", "happywan_prime", "kling_4_5", "pixverse_v7"):
+    for pid in ("seedance26", "happywan_prime", "kling_4_5", "pixverse_v7"):
         p = settings.get_provider(pid)
         specs.append(
             f"- {pid} ({p.display_name}): max {p.max_chunk_seconds}s/segment, resolutions {list(p.resolutions)}"
@@ -217,8 +222,8 @@ def _system_prompt(settings: Settings, preferred: ProviderId | None) -> str:
         + f"\n{pref_line}\n"
         "Always respond with strict JSON (no markdown fences) matching:\n"
         '{"reply": "concise director explanation", "plan": {"title": "short title", '
-        '"provider": "seedance25|happywan_prime|kling_4_5|pixverse_v7", '
-        '"duration_seconds": 60, "resolution_label": "480p|720p|1080p|2k", '
+        '"provider": "seedance26|happywan_prime|kling_4_5|pixverse_v7", '
+        '"duration_seconds": 60, "resolution_label": "480p|720p|1080p|2k|4k", '
         '"aspect_ratio": "16:9|9:16|1:1|21:9|4:3|3:4", "target_fps": 60, '
         '"generate_audio": true, "global_prompt": "...", '
         '"segment_prompts": ["Scene 1...", "Scene 2..."]}}\n'
@@ -273,7 +278,9 @@ def run_director_agent(
             return AgentChatResponse(mode="llm", reply=reply_text, model_used=settings.chatbot_model, plan=None)
 
         pid_raw = str(raw_plan.get("provider") or req.preferred_provider or settings.default_provider).strip()
-        if pid_raw not in ("seedance25", "happywan_prime", "kling_4_5", "pixverse_v7"):
+        if pid_raw == "seedance25":
+            pid_raw = "seedance26"
+        if pid_raw not in ("seedance26", "happywan_prime", "kling_4_5", "pixverse_v7"):
             pid_raw = req.preferred_provider or settings.default_provider
         provider: ProviderId = pid_raw  # type: ignore[assignment]
         p_cfg = settings.get_provider(provider)
@@ -284,7 +291,7 @@ def run_director_agent(
             ratio = "16:9"
         res_label = str(raw_plan.get("resolution_label") or ("1080p" if provider == "kling_4_5" else "720p")).lower()
         if res_label not in p_cfg.resolutions:
-            res_label = p_cfg.resolutions[-1] if res_label == "2k" else p_cfg.resolutions[0]
+            res_label = p_cfg.resolutions[-1] if res_label in ("2k", "4k") else p_cfg.resolutions[0]
         width, height = _RESOLUTION_MAP[ratio].get(res_label, (1280, 720))
 
         fps_val = int(raw_plan.get("target_fps", req.default_target_fps))

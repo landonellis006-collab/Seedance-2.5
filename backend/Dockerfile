@@ -1,4 +1,4 @@
-# FastAPI + FFmpeg backend image for Seedance 2.5, HappyWan Prime, Kling 4.5, and PixVerse V7.
+# FastAPI + FFmpeg backend image for Seedance 2.6, HappyWan Prime, Kling 4.5, and PixVerse V7.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -16,7 +16,7 @@ RUN pip install --upgrade pip && pip install --no-cache-dir .
 
 ENV HOST=0.0.0.0 \
     PORT=8000 \
-    DEFAULT_PROVIDER=seedance25 \
+    DEFAULT_PROVIDER=seedance26 \
     DATA_DIR=/app/data \
     OUTPUT_DIR=/app/outputs \
     UPLOAD_DIR=/app/uploads

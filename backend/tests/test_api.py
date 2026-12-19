@@ -38,7 +38,7 @@ class StubRouter:
 
 def _make_client(tmp_path: Path, auth_token: str | None = None, delay: float = 0.0, enable_demo: bool = True):
     settings = Settings(
-        default_provider="seedance25",
+        default_provider="seedance26",
         enable_demo_provider=enable_demo,
         data_dir=tmp_path / "data",
         output_dir=tmp_path / "outputs",
@@ -57,10 +57,14 @@ def test_health_lists_all_four_models_and_no_ltx(tmp_path: Path):
         assert res.status_code == 200
         body = res.json()
         ids = [p["id"] for p in body["providers"]]
-        assert ids == ["seedance25", "happywan_prime", "kling_4_5", "pixverse_v7"]
+        assert ids == ["seedance26", "happywan_prime", "kling_4_5", "pixverse_v7"]
         assert "ltx" not in str(body).lower()
         assert body["auth_required"] is False
         assert 144 in body["target_fps_options"]
+        seedance = body["providers"][0]
+        assert seedance["model_id"] == "dreamina-seedance-2-6-261215"
+        assert "4k" in seedance["resolutions"]
+        assert "480p" not in seedance["resolutions"]
 
 
 def test_rename_provider_key_env_without_exposing_secret(tmp_path: Path, monkeypatch):
@@ -182,7 +186,7 @@ def test_reject_path_traversal_and_disabled_demo(tmp_path: Path):
         bad_img = client.post(
             "/api/v1/jobs",
             json={
-                "provider": "seedance25",
+                "provider": "seedance26",
                 "prompt": "Path traversal guard check",
                 "duration_seconds": 5,
                 "start_image_id": "../../etc/passwd",

@@ -39,12 +39,12 @@ object StudioPresets {
 
     val defaultModels = listOf(
         ModelCatalogItem(
-            id = "seedance25",
-            displayName = "Seedance 2.5",
-            shortName = "Seedance 2.5",
+            id = "seedance26",
+            displayName = "Seedance 2.6",
+            shortName = "Seedance 2.6",
             defaultKeyEnv = "ARK_API_KEY",
             maxChunkSeconds = 30,
-            hint = "BytePlus ModelArk / Ark-compatible • 4–30s/seg • 480p–1080p",
+            hint = "BytePlus ModelArk / Ark-compatible • 4–30s/seg • 720p / 1080p / 4K",
         ),
         ModelCatalogItem(
             id = "happywan_prime",
@@ -77,6 +77,7 @@ object StudioPresets {
         ResolutionPreset("landscape_720", "1280×720 (HD 16:9)", 1280, 720, "16:9"),
         ResolutionPreset("landscape_1080", "1920×1080 (FHD 16:9)", 1920, 1080, "16:9"),
         ResolutionPreset("landscape_2k", "2560×1440 (2K PixVerse)", 2560, 1440, "16:9"),
+        ResolutionPreset("landscape_4k", "3840×2160 (4K Seedance 2.6)", 3840, 2160, "16:9"),
         ResolutionPreset("portrait_720", "720×1280 (Vertical 9:16)", 720, 1280, "9:16"),
         ResolutionPreset("portrait_1080", "1080×1920 (FHD 9:16)", 1080, 1920, "9:16"),
         ResolutionPreset("square_720", "720×720 (Square 1:1)", 720, 720, "1:1"),
@@ -119,7 +120,7 @@ object StudioPresets {
 }
 
 data class GenerateRequest(
-    @SerializedName("provider") val provider: String? = "seedance25",
+    @SerializedName("provider") val provider: String? = "seedance26",
     @SerializedName("api_key_env_override") val apiKeyEnvOverride: String? = null,
     @SerializedName("prompt") val prompt: String,
     @SerializedName("negative_prompt") val negativePrompt: String = StudioPresets.DEFAULT_NEGATIVE_PROMPT,
@@ -148,8 +149,8 @@ data class SegmentPlan(
 )
 
 data class GenerationPlan(
-    @SerializedName("provider") val provider: String = "seedance25",
-    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.5",
+    @SerializedName("provider") val provider: String = "seedance26",
+    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.6",
     @SerializedName("model_id") val modelId: String = "",
     @SerializedName("api_key_env") val apiKeyEnv: String = "",
     @SerializedName("api_key_configured") val apiKeyConfigured: Boolean = false,
@@ -172,8 +173,8 @@ data class GenerationPlan(
 data class JobRecord(
     @SerializedName("id") val id: String = "",
     @SerializedName("status") val status: String = "queued",
-    @SerializedName("provider") val provider: String = "seedance25",
-    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.5",
+    @SerializedName("provider") val provider: String = "seedance26",
+    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.6",
     @SerializedName("model_id") val modelId: String = "",
     @SerializedName("prompt") val prompt: String = "",
     @SerializedName("progress") val progress: Float = 0f,
@@ -233,7 +234,7 @@ data class ProviderConfigUpdate(
 data class CapabilitiesResponse(
     @SerializedName("status") val status: String = "ok",
     @SerializedName("app") val app: String = "",
-    @SerializedName("default_provider") val defaultProvider: String = "seedance25",
+    @SerializedName("default_provider") val defaultProvider: String = "seedance26",
     @SerializedName("auth_required") val authRequired: Boolean = false,
     @SerializedName("providers") val providers: List<ProviderInfo> = emptyList(),
     @SerializedName("chatbot_base_url") val chatbotBaseUrl: String = "",
@@ -265,8 +266,8 @@ data class AgentChatRequest(
 
 data class AgentStoryboardPlan(
     @SerializedName("title") val title: String = "",
-    @SerializedName("provider") val provider: String = "seedance25",
-    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.5",
+    @SerializedName("provider") val provider: String = "seedance26",
+    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.6",
     @SerializedName("api_key_env") val apiKeyEnv: String = "",
     @SerializedName("api_key_configured") val apiKeyConfigured: Boolean = false,
     @SerializedName("duration_seconds") val durationSeconds: Int = 60,

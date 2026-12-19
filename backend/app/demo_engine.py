@@ -1,7 +1,7 @@
 """Opt-in synthetic test-pattern engine (DEFAULT_PROVIDER=demo) for smoke testing.
 
 Clearly labelled as synthetic demo output everywhere in the API and UI. Never pretends
-to call Seedance 2.5, HappyWan Prime, Kling 4.5, or PixVerse V7.
+to call Seedance 2.6, HappyWan Prime, Kling 4.5, or PixVerse V7.
 """
 
 from __future__ import annotations

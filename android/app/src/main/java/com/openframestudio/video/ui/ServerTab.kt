@@ -57,7 +57,7 @@ fun ServerTab(
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Backend Server Connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Point the app at your Seedance 2.5 Studio FastAPI backend (Docker, LAN, Tailscale, or cloud VM). Secret API key values live strictly on the server — you only name the env vars here.",
+                    "Point the app at your Open Generative Video Models FastAPI backend (Docker, LAN, Tailscale, or cloud VM). Secret API key values live strictly on the server — you only name the env vars here.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

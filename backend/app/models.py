@@ -50,8 +50,8 @@ class GenerateRequest(BaseModel):
     # Per-segment cap; clamped to each model's single-pass max (30s Seedance, 45s HappyWan/Kling, 60s PixVerse).
     chunk_seconds: int = Field(default=30, ge=4, le=60)
 
-    width: int = Field(default=1280, ge=256, le=2560)
-    height: int = Field(default=720, ge=256, le=2560)
+    width: int = Field(default=1280, ge=256, le=3840)
+    height: int = Field(default=720, ge=256, le=3840)
     native_fps: int = Field(default=24)
     target_fps: int = Field(default=60)
     interpolation: InterpolationEngine = Field(default=InterpolationEngine.FFMPEG)
@@ -173,7 +173,7 @@ class ProviderInfo(BaseModel):
 
 
 class ProviderConfigUpdate(BaseModel):
-    target: Literal["seedance25", "happywan_prime", "kling_4_5", "pixverse_v7", "chatbot"]
+    target: Literal["seedance26", "happywan_prime", "kling_4_5", "pixverse_v7", "chatbot"]
     api_key_env: str = Field(..., min_length=2, max_length=64)
     base_url: str | None = Field(default=None, max_length=300)
     model_id: str | None = Field(default=None, max_length=128)
@@ -181,7 +181,7 @@ class ProviderConfigUpdate(BaseModel):
 
 class CapabilitiesResponse(BaseModel):
     status: Literal["ok"] = "ok"
-    app: str = "Seedance 2.5 Studio Backend"
+    app: str = "Open Generative Video Models Backend"
     default_provider: ProviderId
     auth_required: bool
     providers: list[ProviderInfo]

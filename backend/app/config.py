@@ -1,4 +1,4 @@
-"""Environment-driven multi-provider configuration for Seedance 2.5, HappyWan Prime,
+"""Environment-driven multi-provider configuration for Seedance 2.6, HappyWan Prime,
 Kling 4.5 Preview, PixVerse V7, optional AI Director chatbot agent, and opt-in demo mode.
 
 Secrets are NEVER hardcoded, stored, or returned by the API — only environment variable
@@ -14,16 +14,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-ProviderId = Literal["seedance25", "happywan_prime", "kling_4_5", "pixverse_v7", "demo"]
+ProviderId = Literal["seedance26", "happywan_prime", "kling_4_5", "pixverse_v7", "demo"]
 VALID_PROVIDERS: tuple[ProviderId, ...] = (
-    "seedance25",
+    "seedance26",
     "happywan_prime",
     "kling_4_5",
     "pixverse_v7",
     "demo",
 )
 REAL_VIDEO_PROVIDERS: tuple[ProviderId, ...] = (
-    "seedance25",
+    "seedance26",
     "happywan_prime",
     "kling_4_5",
     "pixverse_v7",
@@ -94,7 +94,7 @@ class ProviderDefaults:
 class Settings:
     host: str = "0.0.0.0"
     port: int = 8000
-    default_provider: ProviderId = "seedance25"
+    default_provider: ProviderId = "seedance26"
     enable_demo_provider: bool = False
 
     # Directories for metadata, uploads, and rendered MP4 outputs
@@ -132,16 +132,16 @@ class Settings:
     def __post_init__(self) -> None:
         if not self.providers:
             self.providers = {
-                "seedance25": ProviderDefaults(
-                    provider="seedance25",
-                    display_name="Seedance 2.5",
+                "seedance26": ProviderDefaults(
+                    provider="seedance26",
+                    display_name="Seedance 2.6",
                     vendor="ByteDance (ModelArk / Ark)",
                     base_url="https://ark.ap-southeast.bytepluses.com/api/v3",
-                    model_id="dreamina-seedance-2-5-260628",
+                    model_id="dreamina-seedance-2-6-261215",
                     api_key_env="ARK_API_KEY",
                     min_chunk_seconds=4,
                     max_chunk_seconds=30,
-                    resolutions=("480p", "720p", "1080p"),
+                    resolutions=("720p", "1080p", "4k"),
                     supports_last_frame_chain=True,
                 ),
                 "happywan_prime": ProviderDefaults(
@@ -196,8 +196,10 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        # Backwards-compat: accept DEFAULT_PROVIDER or legacy ENGINE_MODE env var.
-        raw_default = (os.getenv("DEFAULT_PROVIDER") or os.getenv("ENGINE_MODE") or "seedance25").strip().lower()
+        # Backwards-compat: accept DEFAULT_PROVIDER or legacy ENGINE_MODE (and seedance25 alias).
+        raw_default = (os.getenv("DEFAULT_PROVIDER") or os.getenv("ENGINE_MODE") or "seedance26").strip().lower()
+        if raw_default == "seedance25":
+            raw_default = "seedance26"
         if raw_default not in VALID_PROVIDERS:
             raise ValueError(
                 f"Unsupported DEFAULT_PROVIDER '{raw_default}'. Use one of {VALID_PROVIDERS}."
@@ -211,18 +213,18 @@ class Settings:
         timeout_raw = os.getenv("TASK_TIMEOUT_SECONDS") or os.getenv("SEEDANCE_TIMEOUT_SECONDS") or "900.0"
 
         providers: dict[ProviderId, ProviderDefaults] = {
-            "seedance25": ProviderDefaults(
-                provider="seedance25",
-                display_name="Seedance 2.5",
+            "seedance26": ProviderDefaults(
+                provider="seedance26",
+                display_name="Seedance 2.6",
                 vendor="ByteDance (ModelArk / Ark)",
                 base_url=os.getenv(
                     "SEEDANCE_BASE_URL", "https://ark.ap-southeast.bytepluses.com/api/v3"
                 ).strip().rstrip("/"),
-                model_id=os.getenv("SEEDANCE_MODEL_ID", "dreamina-seedance-2-5-260628").strip(),
+                model_id=os.getenv("SEEDANCE_MODEL_ID", "dreamina-seedance-2-6-261215").strip(),
                 api_key_env=validate_key_env_name(os.getenv("SEEDANCE_API_KEY_ENV", "ARK_API_KEY")),
                 min_chunk_seconds=4,
                 max_chunk_seconds=30,
-                resolutions=("480p", "720p", "1080p"),
+                resolutions=("720p", "1080p", "4k"),
                 supports_last_frame_chain=True,
                 watermark=_env_bool("SEEDANCE_WATERMARK", False),
             ),

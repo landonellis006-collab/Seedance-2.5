@@ -1,4 +1,4 @@
-"""Unit tests for all 4 AI video providers (Seedance 2.5, HappyWan Prime, Kling 4.5, PixVerse V7)
+"""Unit tests for all 4 AI video providers (Seedance 2.6, HappyWan Prime, Kling 4.5, PixVerse V7)
 and the AI Director Chatbot Agent (local planner + mocked LLM endpoint).
 """
 
@@ -18,7 +18,7 @@ from app.kling_engine import Kling45Engine
 from app.models import AgentChatRequest, ChatMessage, GenerateRequest, InterpolationEngine
 from app.pixverse_engine import PixVerseV7Engine
 from app.planner import build_generation_plan, map_resolution_tier, split_integer_duration_chunks
-from app.seedance_engine import Seedance25Engine
+from app.seedance_engine import Seedance26Engine
 
 
 def _stub_media_helpers(monkeypatch, module):
@@ -40,14 +40,23 @@ def test_planner_chunking_for_all_four_models():
     assert split_integer_duration_chunks(120, 45) == [40, 40, 40]
     assert split_integer_duration_chunks(120, 60) == [60, 60]
 
+    tier_s4k, warns_s4k = map_resolution_tier("seedance26", 3840, 2160)
+    assert tier_s4k == "4k" and not warns_s4k
+    tier_s480, warns_s480 = map_resolution_tier("seedance26", 854, 480)
+    assert tier_s480 == "720p" and any("dropped 480p" in w for w in warns_s480)
     tier_k, warns_k = map_resolution_tier("kling_4_5", 1280, 720)
     assert tier_k == "1080p" and any("480p and 1080p" in w for w in warns_k)
     tier_p, _ = map_resolution_tier("pixverse_v7", 2560, 1440)
     assert tier_p == "2k"
 
     settings = Settings()
-    p_seed = build_generation_plan(GenerateRequest(provider="seedance25", prompt="Test", duration_seconds=120, chunk_seconds=60), settings)
+    p_seed = build_generation_plan(
+        GenerateRequest(provider="seedance26", prompt="Test", duration_seconds=120, chunk_seconds=60, width=3840, height=2160),
+        settings,
+    )
     assert len(p_seed.segments) == 4  # capped at 30s
+    assert p_seed.resolution_tier == "4k"
+    assert p_seed.model_id == "dreamina-seedance-2-6-261215"
     p_hw = build_generation_plan(GenerateRequest(provider="happywan_prime", prompt="Test", duration_seconds=120, chunk_seconds=60), settings)
     assert len(p_hw.segments) == 3  # capped at 45s
     p_kl = build_generation_plan(GenerateRequest(provider="kling_4_5", prompt="Test", duration_seconds=120, chunk_seconds=60), settings)
@@ -56,7 +65,7 @@ def test_planner_chunking_for_all_four_models():
     assert len(p_pv.segments) == 2  # 60s single-pass beta ceiling
 
 
-def test_seedance25_engine_named_key_and_chaining(tmp_path: Path, monkeypatch):
+def test_seedance26_engine_named_key_4k_and_chaining(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("MY_SEEDANCE_TOKEN", "seed-secret")
     posted: list[dict] = []
     auths: list[str] = []
@@ -86,17 +95,28 @@ def test_seedance25_engine_named_key_and_chaining(tmp_path: Path, monkeypatch):
         output_dir=tmp_path / "outputs",
         upload_dir=tmp_path / "uploads",
     )
-    settings.update_provider_config("seedance25", "MY_SEEDANCE_TOKEN")
-    req = GenerateRequest(provider="seedance25", prompt="Desert rally chase", duration_seconds=40, chunk_seconds=30, target_fps=24, interpolation=InterpolationEngine.NONE)
+    settings.update_provider_config("seedance26", "MY_SEEDANCE_TOKEN")
+    req = GenerateRequest(
+        provider="seedance26",
+        prompt="Desert rally chase",
+        duration_seconds=40,
+        chunk_seconds=30,
+        width=3840,
+        height=2160,
+        target_fps=24,
+        interpolation=InterpolationEngine.NONE,
+    )
     plan = build_generation_plan(req, settings)
 
     import app.seedance_engine as mod
 
     _stub_media_helpers(monkeypatch, mod)
     out = tmp_path / "sd.mp4"
-    Seedance25Engine(settings, httpx.Client(transport=httpx.MockTransport(handler))).generate(req, plan, out, None, lambda *_: None, threading.Event())
+    Seedance26Engine(settings, httpx.Client(transport=httpx.MockTransport(handler))).generate(req, plan, out, None, lambda *_: None, threading.Event())
     assert out.read_bytes() == b"stitched:2"
     assert auths == ["Bearer seed-secret", "Bearer seed-secret"]
+    assert posted[0]["model"] == "dreamina-seedance-2-6-261215"
+    assert posted[0]["resolution"] == "4k"
     assert posted[0]["return_last_frame"] is True
     assert posted[1]["ratio"] == "adaptive"
     assert posted[1]["content"][1]["image_url"]["url"] == "https://cdn.sd/sd-1.png"
@@ -253,6 +273,15 @@ def test_director_agent_local_planner_all_models(monkeypatch):
     )
     assert resp_kl.plan is not None and resp_kl.plan.provider == "kling_4_5"
     assert len(resp_kl.plan.segment_prompts) == 2
+
+    resp_sd = run_director_agent(
+        AgentChatRequest(messages=[ChatMessage(role="user", content="60s 4K documentary on Seedance 2.6")]),
+        settings,
+    )
+    assert resp_sd.plan is not None
+    assert resp_sd.plan.provider == "seedance26"
+    assert resp_sd.plan.resolution_label == "4k"
+    assert resp_sd.plan.width == 3840 and resp_sd.plan.height == 2160
 
 
 def test_director_agent_llm_mode_uses_named_key(monkeypatch):

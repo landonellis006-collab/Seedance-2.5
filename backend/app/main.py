@@ -1,4 +1,4 @@
-"""FastAPI backend for Seedance 2.5, HappyWan Prime, Kling 4.5, PixVerse V7, and AI Director Agent."""
+"""FastAPI backend for Seedance 2.6, HappyWan Prime, Kling 4.5, PixVerse V7, and AI Director Agent."""
 
 from __future__ import annotations
 
@@ -126,10 +126,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             manager.stop()
 
     app = FastAPI(
-        title="Seedance 2.5 Studio Backend",
+        title="Open Generative Video Models Backend",
         version=__version__,
         description=(
-            "Multi-model backend & AI Director Agent for Seedance 2.5, HappyWan Prime, Kling 4.5, "
+            "Multi-model backend & AI Director Agent for Seedance 2.6, HappyWan Prime, Kling 4.5, "
             "and PixVerse V7 using user-named API key environment variables, with 4-120s chaining "
             "and FFmpeg / rife-ncnn-vulkan interpolation up to 144 fps."
         ),
@@ -293,7 +293,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return FileResponse(
             path=video_path,
             media_type="video/mp4",
-            filename=f"seedance_studio_{job_id}.mp4",
+            filename=f"ogvm_{job_id}.mp4",
         )
 
     return app

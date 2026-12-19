@@ -104,7 +104,7 @@ jobs:
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
           OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
-          IMAGE="ghcr.io/${OWNER}/seedance-2.5-backend"
+          IMAGE="ghcr.io/${OWNER}/open-generative-video-models-backend"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "image_ref=${IMAGE}:${TAG}" >> "$GITHUB_OUTPUT"
@@ -128,7 +128,7 @@ jobs:
             ${{ steps.meta.outputs.image }}:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.description=Seedance 2.5 Studio FastAPI backend (Seedance 2.5, HappyWan Prime, Kling 4.5, PixVerse V7 + AI Director Agent)
+            org.opencontainers.image.description=Open Generative Video Models FastAPI backend (Seedance 2.6, HappyWan Prime, Kling 4.5, PixVerse V7 + AI Director Agent)
             org.opencontainers.image.licenses=MIT
 
   publish-release:
@@ -159,11 +159,11 @@ jobs:
           TAG="${{ inputs.tag || github.ref_name }}"
           IMAGE_REF="${{ needs.docker-package.outputs.image_ref }}"
           cat > release-notes.md <<EOF
-          ## Seedance 2.5 Studio ${TAG}
+          ## Open Generative Video Models ${TAG}
 
           ### Release Assets
           - **Android APK:** \`openframe-studio-${TAG}-debug.apk\` (Android 8.0 / API 26+, debug-signed for sideloading)
-          - **Python Backend Package:** \`seedance_multi_studio_backend-*.whl\` and \`.tar.gz\`
+          - **Python Backend Package:** \`open_generative_video_models_backend-*.whl\` and \`.tar.gz\`
           - **Checksums:** \`SHA256SUMS.txt\`
 
           ### Container Package (GitHub Packages / GHCR)
@@ -182,7 +182,7 @@ jobs:
           \`\`\`
 
           ### Highlights
-          - Supports **4 separate AI video models** — **Seedance 2.5**, **HappyWan Prime**, **Kling 4.5 Preview**, and **PixVerse V7** — each with user-named API key environment variables (renamable live via the Server tab or \`PUT /api/v1/providers/config\`).
+          - Supports **4 separate AI video models** — **Seedance 2.6** (720p/1080p/native 4K), **HappyWan Prime**, **Kling 4.5 Preview**, and **PixVerse V7** — each with user-named API key environment variables (renamable live via the Server tab or \`PUT /api/v1/providers/config\`).
           - Built-in **AI Director Chatbot Agent** tab to plan and launch **4–120 second** multi-segment continuity storyboards across all 4 models (works with any OpenAI-compatible LLM or the built-in zero-key local storyboard planner).
           - Optional per-segment frame interpolation toward **48 / 60 / 120 / 144 fps** via FFmpeg \`minterpolate\` or \`rife-ncnn-vulkan\`.
           - Native Kotlin + Jetpack Compose + Media3 ExoPlayer Android client with Gallery save & Share support.

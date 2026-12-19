@@ -51,7 +51,7 @@ data class StudioUiState(
     val connectionError: String? = null,
     val savingProviderTarget: String? = null,
 
-    val selectedProvider: String = "seedance25",
+    val selectedProvider: String = "seedance26",
     val apiKeyEnvOverrideInput: String = "",
     val prompt: String = "",
     val negativePrompt: String = StudioPresets.DEFAULT_NEGATIVE_PROMPT,
@@ -81,7 +81,7 @@ data class StudioUiState(
             id = 1L,
             role = "assistant",
             content = "Tell me the story, duration (4–120s), FPS (up to 144), and which model to direct — " +
-                "Seedance 2.5, HappyWan Prime, Kling 4.5, or PixVerse V7. I will write a multi-segment " +
+                "Seedance 2.6, HappyWan Prime, Kling 4.5, or PixVerse V7. I will write a multi-segment " +
                 "continuity storyboard you can launch with one tap.",
             mode = "local_planner",
         ),
