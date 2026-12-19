@@ -29,14 +29,24 @@ All three modes support **4–120 second multi-segment chaining**, FFmpeg stitch
 * **Optional RIFE neural interpolation:** Install [`rife-ncnn-vulkan`](https://github.com/nihui/rife-ncnn-vulkan/releases) on your server `PATH` (or set `RIFE_BIN`) for faster GPU-accelerated Vulkan interpolation instead of CPU FFmpeg `minterpolate`.
 
 ### Option A: Docker (Recommended)
-```bash
-docker build -t openframe-backend ./backend
-docker run --gpus all -p 8000:8000 \
-  -v ~/.cache/huggingface:/root/.cache/huggingface \
-  -v "$(pwd)/outputs:/app/outputs" \
-  -e HF_TOKEN=your_hf_token \
-  openframe-backend
-```
+* **Prebuilt container package (Seedance 2.5 API & demo modes):**
+  ```bash
+  docker pull ghcr.io/landonellis006-collab/seedance-2.5-backend:latest
+  docker run --rm -p 8000:8000 \
+    -e ENGINE_MODE=seedance25 \
+    -e SEEDANCE_API_KEY_ENV=ARK_API_KEY \
+    -e ARK_API_KEY="$ARK_API_KEY" \
+    ghcr.io/landonellis006-collab/seedance-2.5-backend:latest
+  ```
+* **Self-hosted GPU image (LTX-2.5 open weights):**
+  ```bash
+  docker build -t openframe-backend ./backend
+  docker run --gpus all -p 8000:8000 \
+    -v ~/.cache/huggingface:/root/.cache/huggingface \
+    -v "$(pwd)/outputs:/app/outputs" \
+    -e HF_TOKEN=your_hf_token \
+    openframe-backend
+  ```
 
 ### Option B: Python Virtual Environment
 ```bash
@@ -85,12 +95,10 @@ Leave `SERVER_AUTH_TOKEN` empty for zero-auth LAN or Tailscale use. If you expos
 
 > Note: This repository was authored in a sandbox without a preinstalled JDK/Android SDK, so no prebuilt binary `.apk` is committed. Use **GitHub Actions** (below) or **Android Studio** to compile the real `.apk`.
 
-### Option A: GitHub Actions (No Local Android SDK Needed)
-1. Push this branch to GitHub (or merge to `main`).
-2. Open **Actions → Build Android APK & Test Backend**.
-3. Wait for the `build-apk` job to complete (runs unit tests + `gradle assembleDebug --no-daemon`).
-4. Download the **`openframe-studio-debug-apk`** artifact and extract `app-debug.apk`.
-5. Transfer to your Android phone (Android 8.0 / API 26+) and install (allow installing from unknown sources if prompted).
+### Option A: GitHub Releases or Actions (No Local Android SDK Needed)
+* **Releases:** Download `openframe-studio-v*-debug.apk` (along with the backend Python `.whl`/`.tar.gz` and `SHA256SUMS.txt`) from the repository's **Releases** page.
+* **CI artifacts:** Push to a branch or PR to run **Actions → Build Android APK & Test Backend**, then download the **`openframe-studio-debug-apk`** artifact.
+* Transfer `app-debug.apk` to your Android phone (Android 8.0 / API 26+) and install (allow installing from unknown sources if prompted).
 
 ### Option B: Android Studio Locally
 1. Open the `android/` directory in Android Studio.
