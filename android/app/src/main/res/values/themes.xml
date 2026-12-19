@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.OpenFrameStudio" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF0E1016</item>
+        <item name="android:navigationBarColor">#FF0E1016</item>
+        <item name="android:windowBackground">#FF0E1016</item>
+    </style>
+</resources>

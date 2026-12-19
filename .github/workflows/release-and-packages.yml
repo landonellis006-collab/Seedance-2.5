@@ -1,0 +1,204 @@
+name: Publish Release & Packages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create/update (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  backend-package:
+    name: Test & Build Backend Package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and run tests
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pytest tests -v
+
+      - name: Build Python wheel and sdist
+        run: python -m build
+
+      - name: Upload Python package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-backend-dist
+          path: backend/dist/*
+          if-no-files-found: error
+
+  android-apk:
+    name: Build Release Debug APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure preinstalled Android SDK (API 35)
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools" >&2
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Run unit tests and assemble APK
+        run: gradle testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Rename APK with tag
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          cp app/build/outputs/apk/debug/app-debug.apk "openframe-studio-${TAG}-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android-apk
+          path: android/openframe-studio-*-debug.apk
+          if-no-files-found: error
+
+  docker-package:
+    name: Publish Backend Container to GHCR
+    runs-on: ubuntu-latest
+    outputs:
+      image_ref: ${{ steps.meta.outputs.image_ref }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute lowercase GHCR image name
+        id: meta
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          IMAGE="ghcr.io/${OWNER}/open-generative-video-models-backend"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "image_ref=${IMAGE}:${TAG}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push lightweight backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile.api
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Open Generative Video Models FastAPI backend (Seedance 2.6, HappyWan Prime, Kling 4.5, PixVerse V7 + AI Director Agent)
+            org.opencontainers.image.licenses=MIT
+
+  publish-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: [backend-package, android-apk, docker-package]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-backend-dist
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-android-apk
+          path: release-assets
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Write release notes
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          IMAGE_REF="${{ needs.docker-package.outputs.image_ref }}"
+          cat > release-notes.md <<EOF
+          ## Open Generative Video Models ${TAG}
+
+          ### Release Assets
+          - **Android APK:** \`openframe-studio-${TAG}-debug.apk\` (Android 8.0 / API 26+, debug-signed for sideloading)
+          - **Python Backend Package:** \`open_generative_video_models_backend-*.whl\` and \`.tar.gz\`
+          - **Checksums:** \`SHA256SUMS.txt\`
+
+          ### Container Package (GitHub Packages / GHCR)
+          \`\`\`bash
+          docker pull ${IMAGE_REF}
+          \`\`\`
+          Pass only the **names** of your own API key environment variables (never commit raw secrets):
+          \`\`\`bash
+          docker run --rm -p 8000:8000 \\
+            -e SEEDANCE_API_KEY_ENV=MY_SEEDANCE_KEY -e MY_SEEDANCE_KEY="\$MY_SEEDANCE_KEY" \\
+            -e HAPPYWAN_API_KEY_ENV=MY_HAPPYWAN_KEY -e MY_HAPPYWAN_KEY="\$MY_HAPPYWAN_KEY" \\
+            -e KLING_API_KEY_ENV=MY_KLING_KEY -e MY_KLING_KEY="\$MY_KLING_KEY" \\
+            -e PIXVERSE_API_KEY_ENV=MY_PIXVERSE_KEY -e MY_PIXVERSE_KEY="\$MY_PIXVERSE_KEY" \\
+            -e CHATBOT_API_KEY_ENV=MY_LLM_KEY -e MY_LLM_KEY="\$MY_LLM_KEY" \\
+            ${IMAGE_REF}
+          \`\`\`
+
+          ### Highlights
+          - Supports **4 separate AI video models** — **Seedance 2.6** (720p/1080p/native 4K), **HappyWan Prime**, **Kling 4.5 Preview**, and **PixVerse V7** — each with user-named API key environment variables (renamable live via the Server tab or \`PUT /api/v1/providers/config\`).
+          - Built-in **AI Director Chatbot Agent** tab to plan and launch **4–120 second** multi-segment continuity storyboards across all 4 models (works with any OpenAI-compatible LLM or the built-in zero-key local storyboard planner).
+          - Optional per-segment frame interpolation toward **48 / 60 / 120 / 144 fps** via FFmpeg \`minterpolate\` or \`rife-ncnn-vulkan\`.
+          - Native Kotlin + Jetpack Compose + Media3 ExoPlayer Android client with Gallery save & Share support.
+          EOF
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file release-notes.md --title "OpenFrame Studio ${TAG}"
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --target "${{ github.sha }}" \
+              --title "OpenFrame Studio ${TAG}" \
+              --notes-file release-notes.md
+          fi
