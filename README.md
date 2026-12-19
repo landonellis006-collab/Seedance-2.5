@@ -2,6 +2,11 @@
 
 Android video studio & FastAPI backend supporting **4 separate AI video models** — **Seedance 2.6**, **HappyWan Prime**, **Kling 4.5**, and **PixVerse V7** — each using **user-named API key environment variables** on your own server, plus an **AI Director Chatbot Agent** for planning and launching **4–120 second** multi-segment videos up to **144 fps**.
 
+**Releases Website (GitHub Pages):**
+* Before repo rename: `https://landonellis006-collab.github.io/Seedance-2.5/` *(enable **Settings → Pages → Source: GitHub Actions** once)*
+* After renaming to `Open-Generative-Video-Models`: `https://landonellis006-collab.github.io/Open-Generative-Video-Models/`
+* Direct GitHub Releases: `https://github.com/landonellis006-collab/Seedance-2.5/releases`
+
 > **Security rule:** Never paste raw API key values into chat, Git, or the APK. Secret keys live exclusively in your server's environment variables; the app only references their **names** (e.g. `MY_SEEDANCE_KEY`, `MY_HAPPYWAN_KEY`, `MY_KLING_KEY`, `MY_PIXVERSE_KEY`, `MY_LLM_KEY`).
 
 ---

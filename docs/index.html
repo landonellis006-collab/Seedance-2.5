@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Open Generative Video Models — Releases &amp; Downloads</title>
+  <meta name="description" content="Download Android APKs, Python packages, and Docker images for Open Generative Video Models: Seedance 2.6, HappyWan Prime, Kling 4.5, and PixVerse V7 with an AI Director Chatbot Agent (4–120s, up to 144 fps)." />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #1a2130;
+      --border: #263044;
+      --text: #e8edf7;
+      --muted: #98a4bc;
+      --accent: #5b9dff;
+      --accent-2: #7c5cff;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(1000px 480px at 15% -5%, rgba(91, 157, 255, 0.16), transparent 60%),
+        radial-gradient(900px 440px at 85% 0%, rgba(124, 92, 255, 0.14), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 14, 20, 0.78);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 0 12px rgba(91, 157, 255, 0.65);
+    }
+    .nav-links { display: flex; gap: 18px; font-size: 14px; color: var(--muted); }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .hero { padding: 54px 0 36px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: var(--ok);
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(30px, 4.8vw, 48px);
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      max-width: 720px;
+      color: var(--muted);
+      font-size: clamp(15.5px, 2vw, 18px);
+      margin: 0 0 26px;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14.5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent); text-decoration: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    section { padding: 26px 0; }
+    h2 { font-size: 22px; margin: 0 0 14px; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 14px; margin: -6px 0 18px; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 16.5px; }
+    .meta { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+    .tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      margin: 2px 4px 2px 0;
+    }
+
+    .release-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .release-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .release-title { font-size: 19px; font-weight: 700; margin: 0; }
+    .latest-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ok);
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 999px;
+      padding: 2px 9px;
+      margin-left: 8px;
+    }
+    .asset-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .asset {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .asset:hover { border-color: var(--accent); text-decoration: none; }
+    .asset-name {
+      font-family: var(--mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .asset-size { color: var(--muted); flex-shrink: 0; font-size: 12px; }
+
+    .code-wrap {
+      position: relative;
+      background: #090c12;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.8px;
+      line-height: 1.55;
+      color: #d6e2f5;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); }
+
+    .status-note {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .warn-box {
+      border-left: 3px solid var(--warn);
+      background: rgba(251, 191, 36, 0.08);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      color: #fde68a;
+      margin-top: 14px;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      margin-top: 38px;
+      padding: 24px 0 42px;
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Open Generative Video Models</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#releases">Releases</a>
+        <a href="#models">Models</a>
+        <a href="#docker">Docker &amp; Packages</a>
+        <a id="nav-repo" href="https://github.com/landonellis006-collab/Seedance-2.5" target="_blank" rel="noopener">GitHub Repo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero">
+      <div class="pill" id="latest-pill">Latest release: v2.1.0</div>
+      <h1>Android Video Studio &amp; AI Director Agent</h1>
+      <p class="lead">
+        Generate <strong>4–120 second</strong> multi-segment videos up to <strong>144 fps</strong> across
+        <strong>Seedance 2.6</strong>, <strong>HappyWan Prime</strong>, <strong>Kling 4.5</strong>, and
+        <strong>PixVerse V7</strong> separately — using your own <strong>user-named API key environment variables</strong>
+        on your server.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="hero-apk" href="https://github.com/landonellis006-collab/Seedance-2.5/releases/download/v2.1.0/openframe-studio-v2.1.0-debug.apk">
+          Download Android APK (v2.1.0)
+        </a>
+        <a class="btn" id="hero-releases" href="https://github.com/landonellis006-collab/Seedance-2.5/releases" target="_blank" rel="noopener">
+          All GitHub Releases
+        </a>
+        <a class="btn" id="hero-repo" href="https://github.com/landonellis006-collab/Seedance-2.5" target="_blank" rel="noopener">
+          View Source Code
+        </a>
+      </div>
+      <div class="warn-box">
+        <strong>Security note:</strong> Never store raw API key values inside the APK, Git, or chat. Keys live solely in server environment variables; the app only references their <em>names</em> (e.g., <code>ARK_API_KEY</code>, <code>DASHSCOPE_API_KEY</code>, <code>KLING_API_KEY</code>, <code>PIXVERSE_API_KEY</code>).
+      </div>
+    </section>
+
+    <section id="releases">
+      <h2>Releases &amp; Direct Downloads</h2>
+      <p class="sub" id="releases-status">Loading live release feed from GitHub…</p>
+      <div id="releases-container"></div>
+    </section>
+
+    <section id="models">
+      <h2>4 Independently Selectable AI Video Models</h2>
+      <p class="sub">Each model supports multi-segment last-frame continuity chaining (4–120s) and optional FFmpeg / RIFE interpolation toward 48, 60, 120, or 144 fps.</p>
+      <div class="grid-4">
+        <div class="card">
+          <h3>Seedance 2.6</h3>
+          <div class="meta">BytePlus ModelArk / Ark-compatible</div>
+          <span class="tag">seedance26</span>
+          <span class="tag">4–30s/seg</span>
+          <span class="tag">720p · 1080p · 4K</span>
+          <span class="tag">ARK_API_KEY</span>
+          <p class="status-note">Flagship <code>dreamina-seedance-2-6-261215</code> and optional Flash <code>dreamina-seedance-2-6-flash-261215</code>. 480p auto-upgrades to 720p.</p>
+        </div>
+        <div class="card">
+          <h3>HappyWan Prime</h3>
+          <div class="meta">Alibaba Cloud Model Studio / QwenCloud</div>
+          <span class="tag">happywan_prime</span>
+          <span class="tag">2–45s/seg</span>
+          <span class="tag">480p · 720p · 1080p</span>
+          <span class="tag">DASHSCOPE_API_KEY</span>
+          <p class="status-note">Async DashScope synthesis with workspace-specific <code>.maas.aliyuncs.com</code> or QwenCloud endpoint support.</p>
+        </div>
+        <div class="card">
+          <h3>Kling 4.5 Preview</h3>
+          <div class="meta">Kuaishou Kling AI</div>
+          <span class="tag">kling_4_5</span>
+          <span class="tag">3–45s/seg</span>
+          <span class="tag">480p · 1080p</span>
+          <span class="tag">KLING_API_KEY</span>
+          <p class="status-note">Text-to-video + first-frame image-to-video chaining. 720p requests auto-upgrade to 1080p with a plan warning.</p>
+        </div>
+        <div class="card">
+          <h3>PixVerse V7</h3>
+          <div class="meta">AIsphere PixVerse Platform</div>
+          <span class="tag">pixverse_v7</span>
+          <span class="tag">3–60s/seg</span>
+          <span class="tag">480p–2K</span>
+          <span class="tag">PIXVERSE_API_KEY</span>
+          <p class="status-note">Supports 0.1s <code>[0.0s]</code> timestamp cues, 2K output (2560×1440), and up to 60s single-pass segments.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="docker">
+      <h2>Docker Package (GHCR)</h2>
+      <p class="sub">Run the FastAPI backend with only the <strong>names</strong> of your API key environment variables:</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button" data-copy="docker-cmd">Copy</button>
+        <pre id="docker-cmd">docker run --rm -p 8000:8000 \
+  -e SEEDANCE_API_KEY_ENV=MY_SEEDANCE_KEY -e MY_SEEDANCE_KEY="$MY_SEEDANCE_KEY" \
+  -e HAPPYWAN_API_KEY_ENV=MY_HAPPYWAN_KEY -e MY_HAPPYWAN_KEY="$MY_HAPPYWAN_KEY" \
+  -e KLING_API_KEY_ENV=MY_KLING_KEY -e MY_KLING_KEY="$MY_KLING_KEY" \
+  -e PIXVERSE_API_KEY_ENV=MY_PIXVERSE_KEY -e MY_PIXVERSE_KEY="$MY_PIXVERSE_KEY" \
+  -e CHATBOT_API_KEY_ENV=MY_LLM_KEY -e MY_LLM_KEY="$MY_LLM_KEY" \
+  ghcr.io/landonellis006-collab/open-generative-video-models-backend:latest</pre>
+      </div>
+      <p class="status-note">No LLM key? The built-in <strong>AI Director Chatbot Agent</strong> automatically falls back to the local zero-key storyboard planner.</p>
+    </section>
+
+    <footer>
+      <div>Open Generative Video Models — Releases portal powered by GitHub Releases &amp; GitHub Pages.</div>
+      <div>
+        <a id="footer-releases" href="https://github.com/landonellis006-collab/Seedance-2.5/releases" target="_blank" rel="noopener">Releases</a> ·
+        <a id="footer-packages" href="https://github.com/landonellis006-collab?tab=packages" target="_blank" rel="noopener">Packages</a> ·
+        <a id="footer-actions" href="https://github.com/landonellis006-collab/Seedance-2.5/actions" target="_blank" rel="noopener">Actions</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // Auto-detect owner/repo when hosted on GitHub Pages (handles repo rename automatically).
+      var DEFAULT_OWNER = "landonellis006-collab";
+      var DEFAULT_REPO = "Seedance-2.5";
+      var owner = DEFAULT_OWNER;
+      var repo = DEFAULT_REPO;
+      if (window.location.hostname.endsWith(".github.io")) {
+        owner = window.location.hostname.replace(/\.github\.io$/, "") || DEFAULT_OWNER;
+        var seg = window.location.pathname.split("/").filter(Boolean)[0];
+        if (seg) repo = seg;
+      }
+      var repoUrl = "https://github.com/" + owner + "/" + repo;
+      document.getElementById("nav-repo").href = repoUrl;
+      document.getElementById("hero-repo").href = repoUrl;
+      document.getElementById("hero-releases").href = repoUrl + "/releases";
+      document.getElementById("footer-releases").href = repoUrl + "/releases";
+      document.getElementById("footer-actions").href = repoUrl + "/actions";
+      document.getElementById("footer-packages").href = "https://github.com/" + owner + "?tab=packages";
+
+      function fmtBytes(bytes) {
+        if (!bytes) return "";
+        if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+        if (bytes >= 1024) return Math.round(bytes / 1024) + " KB";
+        return bytes + " B";
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      var FALLBACK_RELEASES = [
+        {
+          tag_name: "v2.1.0",
+          name: "Open Generative Video Models v2.1.0",
+          published_at: "2026-12-19T14:41:52Z",
+          html_url: repoUrl + "/releases/tag/v2.1.0",
+          assets: [
+            { name: "openframe-studio-v2.1.0-debug.apk", size: 20987400, browser_download_url: repoUrl + "/releases/download/v2.1.0/openframe-studio-v2.1.0-debug.apk" },
+            { name: "open_generative_video_models_backend-2.1.0-py3-none-any.whl", size: 42531, browser_download_url: repoUrl + "/releases/download/v2.1.0/open_generative_video_models_backend-2.1.0-py3-none-any.whl" },
+            { name: "open_generative_video_models_backend-2.1.0.tar.gz", size: 38147, browser_download_url: repoUrl + "/releases/download/v2.1.0/open_generative_video_models_backend-2.1.0.tar.gz" },
+            { name: "SHA256SUMS.txt", size: 342, browser_download_url: repoUrl + "/releases/download/v2.1.0/SHA256SUMS.txt" }
+          ]
+        },
+        {
+          tag_name: "v1.0.0",
+          name: "OpenFrame Studio v1.0.0",
+          published_at: "2026-12-19T14:02:59Z",
+          html_url: repoUrl + "/releases/tag/v1.0.0",
+          assets: [
+            { name: "openframe-studio-v1.0.0-debug.apk", size: 20938236, browser_download_url: repoUrl + "/releases/download/v1.0.0/openframe-studio-v1.0.0-debug.apk" },
+            { name: "openframe_studio_backend-1.0.0-py3-none-any.whl", size: 28347, browser_download_url: repoUrl + "/releases/download/v1.0.0/openframe_studio_backend-1.0.0-py3-none-any.whl" },
+            { name: "openframe_studio_backend-1.0.0.tar.gz", size: 29223, browser_download_url: repoUrl + "/releases/download/v1.0.0/openframe_studio_backend-1.0.0.tar.gz" },
+            { name: "SHA256SUMS.txt", size: 318, browser_download_url: repoUrl + "/releases/download/v1.0.0/SHA256SUMS.txt" }
+          ]
+        }
+      ];
+
+      function renderReleases(list, live) {
+        var status = document.getElementById("releases-status");
+        var container = document.getElementById("releases-container");
+        if (!Array.isArray(list) || list.length === 0) {
+          status.textContent = "No releases published yet.";
+          return;
+        }
+        var latest = list[0];
+        document.getElementById("latest-pill").textContent = "Latest release: " + latest.tag_name;
+        var apk = (latest.assets || []).find(function (a) { return a.name.endsWith(".apk"); });
+        if (apk) {
+          var heroBtn = document.getElementById("hero-apk");
+          heroBtn.href = apk.browser_download_url;
+          heroBtn.textContent = "Download Android APK (" + latest.tag_name + ")";
+        }
+        status.textContent = live
+          ? "Showing " + list.length + " live release(s) from " + owner + "/" + repo + "."
+          : "Showing cached release metadata for " + owner + "/" + repo + " (GitHub API unavailable).";
+
+        container.innerHTML = list.map(function (rel, idx) {
+          var dateStr = rel.published_at ? rel.published_at.slice(0, 10) : "";
+          var badge = idx === 0 ? '<span class="latest-badge">LATEST</span>' : "";
+          var assetsHtml = (rel.assets || []).map(function (a) {
+            return '<a class="asset" href="' + escapeHtml(a.browser_download_url) + '">' +
+              '<span class="asset-name" title="' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</span>' +
+              '<span class="asset-size">' + fmtBytes(a.size) + '</span></a>';
+          }).join("");
+          return '<article class="release-card">' +
+            '<div class="release-head">' +
+              '<div><span class="release-title">' + escapeHtml(rel.name || rel.tag_name) + '</span>' + badge + '</div>' +
+              '<div class="meta">' + escapeHtml(rel.tag_name) + (dateStr ? " · " + dateStr : "") +
+              ' · <a href="' + escapeHtml(rel.html_url) + '" target="_blank" rel="noopener">Release notes ↗</a></div>' +
+            '</div>' +
+            '<div class="asset-list">' + assetsHtml + '</div>' +
+          '</article>';
+        }).join("");
+      }
+
+      renderReleases(FALLBACK_RELEASES, false);
+      fetch("https://api.github.com/repos/" + owner + "/" + repo + "/releases?per_page=10")
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (data) { if (Array.isArray(data) && data.length > 0) renderReleases(data, true); })
+        .catch(function () { /* keep fallback */ });
+
+      document.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var target = document.getElementById(btn.getAttribute("data-copy"));
+          if (!target || !navigator.clipboard) return;
+          navigator.clipboard.writeText(target.textContent).then(function () {
+            btn.textContent = "Copied!";
+            setTimeout(function () { btn.textContent = "Copy"; }, 1400);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
