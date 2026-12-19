@@ -194,11 +194,11 @@ jobs:
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file release-notes.md --title "OpenFrame Studio ${TAG}"
+            gh release edit "$TAG" --notes-file release-notes.md --title "Open Generative Video Models ${TAG}"
             gh release upload "$TAG" release-assets/* --clobber
           else
             gh release create "$TAG" release-assets/* \
               --target "${{ github.sha }}" \
-              --title "OpenFrame Studio ${TAG}" \
+              --title "Open Generative Video Models ${TAG}" \
               --notes-file release-notes.md
           fi
