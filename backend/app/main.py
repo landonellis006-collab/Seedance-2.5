@@ -1,4 +1,4 @@
-"""FastAPI application for the self-hosted OpenFrame Studio open-weights video backend."""
+"""FastAPI backend for Seedance 2.5, HappyWan Prime, Kling 4.5, PixVerse V7, and AI Director Agent."""
 
 from __future__ import annotations
 
@@ -13,23 +13,26 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from . import __version__
-from .config import Settings
-from .demo_engine import DemoEngine
+from .agent import run_director_agent
+from .config import REAL_VIDEO_PROVIDERS, Settings, validate_key_env_name
 from .interpolation import binary_available
 from .jobs import JobManager
-from .ltx_engine import Ltx25Engine, probe_gpu_status
-from .seedance_engine import Seedance25Engine
 from .models import (
     NATIVE_FPS_OPTIONS,
     TARGET_FPS_OPTIONS,
+    AgentChatRequest,
+    AgentChatResponse,
     CapabilitiesResponse,
     GenerateRequest,
     GenerationPlan,
     InterpolationEngine,
     JobRecord,
+    ProviderConfigUpdate,
+    ProviderInfo,
     UploadImageResponse,
 )
 from .planner import build_generation_plan
+from .providers import MultiProviderRouter
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,16 +47,75 @@ ALLOWED_IMAGE_TYPES = {
 SAFE_IMAGE_ID_RE = re.compile(r"^[a-f0-9]{16}\.(jpg|png|webp)$")
 
 
+def _build_capabilities(cfg: Settings) -> CapabilitiesResponse:
+    ffmpeg_ok = binary_available(cfg.ffmpeg_bin)
+    ffprobe_ok = binary_available(cfg.ffprobe_bin)
+    rife_ok = binary_available(cfg.rife_bin)
+    chat_env, chat_val = cfg.resolve_chatbot_api_key()
+
+    provider_list: list[ProviderInfo] = []
+    visible_ids = list(REAL_VIDEO_PROVIDERS) + (["demo"] if cfg.enable_demo_provider else [])
+    configured_count = 0
+
+    for pid in visible_ids:
+        p = cfg.get_provider(pid)
+        env_name, secret_val = cfg.resolve_provider_api_key(pid)
+        is_set = secret_val is not None
+        if pid != "demo" and is_set:
+            configured_count += 1
+        provider_list.append(
+            ProviderInfo(
+                id=p.provider,
+                display_name=p.display_name,
+                vendor=p.vendor,
+                base_url=p.base_url,
+                model_id=p.model_id,
+                api_key_env=env_name,
+                api_key_configured=is_set,
+                min_chunk_seconds=p.min_chunk_seconds,
+                max_chunk_seconds=p.max_chunk_seconds,
+                resolutions=list(p.resolutions),
+                supports_last_frame_chain=p.supports_last_frame_chain,
+                is_demo=(pid == "demo"),
+            )
+        )
+
+    notes: list[str] = [
+        f"{configured_count}/4 video model API key env vars configured on this server (values never exposed)."
+    ]
+    if chat_val is None:
+        notes.append(
+            f"AI Director Agent uses the built-in local planner (export '{chat_env}' to enable an LLM endpoint)."
+        )
+    if not ffmpeg_ok:
+        notes.append("FFmpeg not found on PATH; segment stitching and frame interpolation are unavailable.")
+    if not rife_ok:
+        notes.append("rife-ncnn-vulkan not found; use interpolation='ffmpeg' or install RIFE for GPU interpolation.")
+
+    return CapabilitiesResponse(
+        default_provider=cfg.default_provider,
+        auth_required=(cfg.auth_token is not None),
+        providers=provider_list,
+        chatbot_base_url=cfg.chatbot_base_url,
+        chatbot_model=cfg.chatbot_model,
+        chatbot_api_key_env=chat_env,
+        chatbot_api_key_configured=(chat_val is not None),
+        ffmpeg_available=ffmpeg_ok,
+        ffprobe_available=ffprobe_ok,
+        rife_available=rife_ok,
+        native_fps_options=list(NATIVE_FPS_OPTIONS),
+        target_fps_options=list(TARGET_FPS_OPTIONS),
+        min_duration_seconds=cfg.min_duration_seconds,
+        max_duration_seconds=cfg.max_duration_seconds,
+        notes=notes,
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings.from_env()
     cfg.ensure_dirs()
-    if cfg.engine_mode == "demo":
-        engine = DemoEngine(cfg)
-    elif cfg.engine_mode == "seedance25":
-        engine = Seedance25Engine(cfg)
-    else:
-        engine = Ltx25Engine(cfg)
-    manager = JobManager(cfg, engine)
+    router = MultiProviderRouter(cfg)
+    manager = JobManager(cfg, router)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -64,12 +126,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             manager.stop()
 
     app = FastAPI(
-        title="OpenFrame Studio Backend",
+        title="Seedance 2.5 Studio Backend",
         version=__version__,
         description=(
-            "Self-hosted backend supporting open-weights Lightricks LTX-2.5 (ENGINE_MODE=ltx25) "
-            "and Ark-compatible Seedance 2.5 via a named server env-var API key (ENGINE_MODE=seedance25), "
-            "with 4-120s multi-segment chaining and optional FFmpeg / rife-ncnn-vulkan frame interpolation up to 144 fps."
+            "Multi-model backend & AI Director Agent for Seedance 2.5, HappyWan Prime, Kling 4.5, "
+            "and PixVerse V7 using user-named API key environment variables, with 4-120s chaining "
+            "and FFmpeg / rife-ncnn-vulkan interpolation up to 144 fps."
         ),
         lifespan=lifespan,
     )
@@ -107,63 +169,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health", response_model=CapabilitiesResponse)
     def health() -> CapabilitiesResponse:
-        cuda_ok, gpu_name, vram_gb, diffusers_ok = probe_gpu_status()
-        ffmpeg_ok = binary_available(cfg.ffmpeg_bin)
-        ffprobe_ok = binary_available(cfg.ffprobe_bin)
-        rife_ok = binary_available(cfg.rife_bin)
-        seedance_key_set = cfg.resolve_seedance_api_key() is not None
-        notes: list[str] = []
-        if cfg.engine_mode == "demo":
-            notes.append(
-                "DEMO mode enabled: outputs are synthetic FFmpeg test patterns for connectivity testing, NOT AI videos."
+        return _build_capabilities(cfg)
+
+    @app.put(
+        "/api/v1/providers/config",
+        response_model=CapabilitiesResponse,
+        dependencies=[Depends(verify_optional_token)],
+    )
+    def update_provider_config(update: ProviderConfigUpdate) -> CapabilitiesResponse:
+        try:
+            validate_key_env_name(update.api_key_env)
+            cfg.update_provider_config(
+                target=update.target,
+                api_key_env=update.api_key_env,
+                base_url=update.base_url,
+                model_id=update.model_id,
             )
-        elif cfg.engine_mode == "seedance25":
-            if not seedance_key_set:
-                notes.append(
-                    f"Missing Seedance 2.5 API key: set environment variable '{cfg.seedance_api_key_env}' on the server."
-                )
-            else:
-                notes.append(
-                    f"Seedance 2.5 key detected via server env var '{cfg.seedance_api_key_env}' (value never exposed)."
-                )
-        else:
-            if not cuda_ok:
-                notes.append("CUDA GPU not detected; LTX-2.5 jobs will fail until run on a CUDA host.")
-            if not diffusers_ok:
-                notes.append("diffusers with LTX2Pipeline is not installed yet (see requirements-gpu.txt).")
-        if not ffmpeg_ok:
-            notes.append("FFmpeg not found on PATH; segment stitching and frame interpolation are unavailable.")
-        if not rife_ok:
-            notes.append("rife-ncnn-vulkan not found; use interpolation='ffmpeg' or install RIFE for GPU interpolation.")
-        active_model_id = (
-            "synthetic-demo-pattern"
-            if cfg.engine_mode == "demo"
-            else cfg.seedance_model_id
-            if cfg.engine_mode == "seedance25"
-            else cfg.model_id
-        )
-        return CapabilitiesResponse(
-            engine_mode=cfg.engine_mode,
-            model_id=active_model_id,
-            is_demo_mode=(cfg.engine_mode == "demo"),
-            auth_required=(cfg.auth_token is not None),
-            cuda_available=cuda_ok,
-            gpu_name=gpu_name,
-            vram_gb=vram_gb,
-            diffusers_available=diffusers_ok,
-            seedance_base_url=cfg.seedance_base_url if cfg.engine_mode == "seedance25" else None,
-            seedance_api_key_env=cfg.seedance_api_key_env if cfg.engine_mode == "seedance25" else None,
-            seedance_api_key_configured=seedance_key_set if cfg.engine_mode == "seedance25" else False,
-            ffmpeg_available=ffmpeg_ok,
-            ffprobe_available=ffprobe_ok,
-            rife_available=rife_ok,
-            native_fps_options=list(NATIVE_FPS_OPTIONS),
-            target_fps_options=list(TARGET_FPS_OPTIONS),
-            min_duration_seconds=cfg.min_duration_seconds,
-            max_duration_seconds=cfg.max_duration_seconds,
-            max_chunk_seconds=cfg.max_chunk_seconds,
-            notes=notes,
-        )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _build_capabilities(cfg)
+
+    @app.post(
+        "/api/v1/agent/chat",
+        response_model=AgentChatResponse,
+        dependencies=[Depends(verify_optional_token)],
+    )
+    def agent_chat(req: AgentChatRequest) -> AgentChatResponse:
+        if req.preferred_provider == "demo" and not cfg.enable_demo_provider:
+            raise HTTPException(status_code=400, detail="Demo provider is disabled on this server.")
+        return run_director_agent(req, cfg)
 
     @app.post("/api/v1/plan", response_model=GenerationPlan, dependencies=[Depends(verify_optional_token)])
     def plan_generation(req: GenerateRequest) -> GenerationPlan:
@@ -196,8 +230,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="Uploaded image is empty.")
 
         image_id = f"{uuid.uuid4().hex[:16]}{ext}"
-        dest = cfg.upload_dir / image_id
-        dest.write_bytes(data)
+        (cfg.upload_dir / image_id).write_bytes(data)
         return UploadImageResponse(
             image_id=image_id,
             filename=file.filename or image_id,
@@ -253,14 +286,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/jobs/{job_id}/video", dependencies=[Depends(verify_optional_token)])
     def download_video(job_id: str, request: Request):
-        _ = request  # FileResponse supports HTTP Range requests automatically via Starlette.
+        _ = request
         video_path = manager.get_video_path(job_id)
         if not video_path:
             raise HTTPException(status_code=404, detail="Rendered video is not available for this job.")
         return FileResponse(
             path=video_path,
             media_type="video/mp4",
-            filename=f"openframe_{job_id}.mp4",
+            filename=f"seedance_studio_{job_id}.mp4",
         )
 
     return app

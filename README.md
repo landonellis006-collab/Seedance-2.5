@@ -1,135 +1,98 @@
-# OpenFrame Studio — Video Client & Backend (`ltx25` + `seedance25`)
+# Seedance 2.5 Studio
 
-**OpenFrame Studio** is an Android client (Kotlin + Jetpack Compose + Media3) and FastAPI backend supporting **three** engines:
+Android video studio & FastAPI backend supporting **4 separate AI video models** — **Seedance 2.5**, **HappyWan Prime**, **Kling 4.5**, and **PixVerse V7** — each using **user-named API key environment variables** on your own server, plus an **AI Director Chatbot Agent** for planning and launching **4–120 second** multi-segment videos up to **144 fps**.
 
-1. **`ENGINE_MODE=ltx25` (default, open weights, no API fees):** Self-hosted **Lightricks LTX-2.5** (`Lightricks/LTX-2.5-Diffusers`) running on your own CUDA GPU.
-2. **`ENGINE_MODE=seedance25` (BYO provider API key):** Calls **BytePlus ModelArk**, **Volcengine Ark**, or any Ark-compatible **Seedance 2.5** endpoint using the server environment variable named by `SEEDANCE_API_KEY_ENV` (default: `ARK_API_KEY`). **Never paste raw API key values into chat or commit them to Git** — keep the secret strictly in your server's environment.
-3. **`ENGINE_MODE=demo` (opt-in smoke test):** Renders synthetic FFmpeg test patterns for connectivity testing without a GPU or API key.
-
-All three modes support **4–120 second multi-segment chaining**, FFmpeg stitching, and optional **FFmpeg / RIFE frame interpolation toward 48 / 60 / 120 / 144 fps**.
+> **Security rule:** Never paste raw API key values into chat, Git, or the APK. Secret keys live exclusively in your server's environment variables; the app only references their **names** (e.g. `MY_SEEDANCE_KEY`, `MY_HAPPYWAN_KEY`, `MY_KLING_KEY`, `MY_PIXVERSE_KEY`, `MY_LLM_KEY`).
 
 ---
 
-## Repository Layout
+## Supported AI Video Models (All Independently Selectable)
+
+| Provider ID | Model | Default Endpoint | Max Segment | Resolutions | Default Env Var Name |
+| --- | --- | --- | --- | --- | --- |
+| `seedance25` | **Seedance 2.5** (`dreamina-seedance-2-5-260628`) | BytePlus ModelArk / Ark-compatible | 30s | `480p`, `720p`, `1080p` | `ARK_API_KEY` (`SEEDANCE_API_KEY_ENV`) |
+| `happywan_prime` | **HappyWan Prime** (`happywan-prime`) | Alibaba Cloud Model Studio / QwenCloud | 45s | `480p`, `720p`, `1080p` | `DASHSCOPE_API_KEY` (`HAPPYWAN_API_KEY_ENV`) |
+| `kling_4_5` | **Kling 4.5 Preview** (`kling-4.5-preview`) | `https://api-singapore.klingai.com` | 45s | `480p`, `1080p` | `KLING_API_KEY` (`KLING_API_KEY_ENV`) |
+| `pixverse_v7` | **PixVerse V7** (`v7`) | `https://app-api.pixverse.ai` | 60s | `480p`, `720p`, `1080p`, `2k` | `PIXVERSE_API_KEY` (`PIXVERSE_API_KEY_ENV`) |
+
+* **Kling 4.5 note:** API accepts `480p` and `1080p` only; `720p` requests auto-map to `1080p` with a warning in the plan preview.
+* **HappyWan Prime note:** Alibaba Cloud Model Studio requires a workspace-specific domain (`https://{WorkspaceId}.{region}.maas.aliyuncs.com`) or QwenCloud (`https://ap-southeast-1.maas.qwencloudapi.com`).
+* **PixVerse V7 note:** Supports 0.1s timestamp instruction tags (`[0.0s]`, `[12.5s]`, ...) and up to **60s** single-pass segments at **2K** (`2560×1440`).
+* **4–120s chaining:** Longer videos automatically split into balanced segments, chain each segment from the previous shot's final frame (native `last_frame_url` or FFmpeg frame extraction + upload), and stitch seamlessly with FFmpeg.
+
+---
+
+## AI Director Chatbot Agent
+
+Open the **Agent** tab in the Android app (or `POST /api/v1/agent/chat`) to plan multi-segment long-form scripts for **Seedance 2.5**, **HappyWan Prime**, **Kling 4.5**, or **PixVerse V7** separately:
+
+* **With an LLM key:** Set `CHATBOT_API_KEY_ENV` (default: `OPENAI_API_KEY`), `CHATBOT_BASE_URL` (any OpenAI-compatible `/chat/completions` host, e.g. OpenRouter, Groq, OpenAI, vLLM), and `CHATBOT_MODEL`.
+* **Without an LLM key:** Transparently falls back to the built-in **local storyboard planner**, which parses your target model, duration (4–120s), aspect ratio, resolution, FPS (up to 144), and PixVerse V7 `[0.0s]` timestamp cues.
+* Tap **Edit** to load a storyboard into the Generate tab, or **Run \<Model\>** to launch immediately.
+
+---
+
+## Repository Structure
 
 | Path | Description |
 | --- | --- |
-| `backend/` | Self-hosted FastAPI GPU server wrapping `Lightricks/LTX-2.5-Diffusers`, last-frame segment chaining (4–120s), FFmpeg stitching, and FFmpeg `minterpolate` / `rife-ncnn-vulkan` frame interpolation (48/60/120/144 fps). |
-| `android/` | Native Android Studio project (Kotlin, Jetpack Compose, Material 3, Media3 ExoPlayer, OkHttp, DataStore). Connects directly to your backend URL over LAN, Tailscale, or HTTPS. |
-| `.github/workflows/build-android-apk.yml` | GitHub Actions workflow that runs backend `pytest`, runs Android unit tests, compiles `app-debug.apk`, and uploads it as a downloadable artifact. |
+| `backend/` | FastAPI multi-provider server (`seedance_engine.py`, `happywan_engine.py`, `kling_engine.py`, `pixverse_engine.py`, `agent.py`, `planner.py`, `interpolation.py`), slim Dockerfile (`python:3.12-slim` + `ffmpeg`), and `pytest` suite. |
+| `android/` | Native Kotlin + Jetpack Compose + Material 3 + Media3 ExoPlayer Android app (API 26+) with 4 tabs: **Generate \| Agent \| Queue \| Server**. |
+| `.github/workflows/build-android-apk.yml` | Runs backend `pytest`, Android unit tests, Python wheel/sdist build, and compiles the debug APK. |
+| `.github/workflows/release-and-packages.yml` | Publishes tagged GitHub Releases (`APK` + Python `.whl`/`.tar.gz` + `SHA256SUMS.txt`) and pushes the backend container image to GHCR. |
 
 ---
 
-## Part 1: Run the Self-Hosted Backend (GPU Host)
+## Running the Backend
 
-### Requirements for Real LTX-2.5 Inference
-* **GPU:** NVIDIA CUDA GPU with **32 GB+ VRAM recommended** (16 GB+ possible with CPU offload/quantization; A100/H100 for faster generation).
-* **OS / Runtime:** Linux (or Docker + NVIDIA Container Toolkit), Python **3.12+**, CUDA **12.7+**, `ffmpeg` + `ffprobe`.
-* **Hugging Face model terms:** `Lightricks/LTX-2.5-Diffusers` is gated under the **LTX-2.x Community License** (free for personal use and organizations under $10M ARR). Accept the terms on Hugging Face once and authenticate on your server via `hf auth login` (or pass `HF_TOKEN` to Docker).
-* **Optional RIFE neural interpolation:** Install [`rife-ncnn-vulkan`](https://github.com/nihui/rife-ncnn-vulkan/releases) on your server `PATH` (or set `RIFE_BIN`) for faster GPU-accelerated Vulkan interpolation instead of CPU FFmpeg `minterpolate`.
+### Option A: Docker / GHCR (Fastest)
 
-### Option A: Docker (Recommended)
-* **Prebuilt container package (Seedance 2.5 API & demo modes):**
-  ```bash
-  docker pull ghcr.io/landonellis006-collab/seedance-2.5-backend:latest
-  docker run --rm -p 8000:8000 \
-    -e ENGINE_MODE=seedance25 \
-    -e SEEDANCE_API_KEY_ENV=ARK_API_KEY \
-    -e ARK_API_KEY="$ARK_API_KEY" \
-    ghcr.io/landonellis006-collab/seedance-2.5-backend:latest
-  ```
-* **Self-hosted GPU image (LTX-2.5 open weights):**
-  ```bash
-  docker build -t openframe-backend ./backend
-  docker run --gpus all -p 8000:8000 \
-    -v ~/.cache/huggingface:/root/.cache/huggingface \
-    -v "$(pwd)/outputs:/app/outputs" \
-    -e HF_TOKEN=your_hf_token \
-    openframe-backend
-  ```
-
-### Option B: Python Virtual Environment
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-gpu.txt
-cp .env.example .env
-# Authenticate once for gated LTX-2.5 weights:
-hf auth login
-# Start server on all interfaces (no auth required on private LAN/Tailscale):
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+docker run --rm -p 8000:8000 \
+  -e SEEDANCE_API_KEY_ENV=MY_SEEDANCE_KEY -e MY_SEEDANCE_KEY="$MY_SEEDANCE_KEY" \
+  -e HAPPYWAN_API_KEY_ENV=MY_HAPPYWAN_KEY -e MY_HAPPYWAN_KEY="$MY_HAPPYWAN_KEY" \
+  -e KLING_API_KEY_ENV=MY_KLING_KEY -e MY_KLING_KEY="$MY_KLING_KEY" \
+  -e PIXVERSE_API_KEY_ENV=MY_PIXVERSE_KEY -e MY_PIXVERSE_KEY="$MY_PIXVERSE_KEY" \
+  -e CHATBOT_API_KEY_ENV=MY_LLM_KEY -e MY_LLM_KEY="$MY_LLM_KEY" \
+  ghcr.io/landonellis006-collab/seedance-2.5-backend:latest
 ```
 
-### Option D: Seedance 2.5 via Named Provider API Key (`ENGINE_MODE=seedance25`)
-No GPU is required on the backend host (only `ffmpeg` and optionally `rife-ncnn-vulkan` for stitching/interpolation). Configure the **name** of your environment variable with `SEEDANCE_API_KEY_ENV` (default `ARK_API_KEY`), export the secret in your shell (never commit it), and start the server:
-```bash
-cd backend
-pip install -r requirements.txt
-export MY_SEEDANCE_KEY="<set-in-your-shell-never-commit>"
-ENGINE_MODE=seedance25 \
-SEEDANCE_API_KEY_ENV=MY_SEEDANCE_KEY \
-SEEDANCE_BASE_URL=https://ark.ap-southeast.bytepluses.com/api/v3 \
-SEEDANCE_MODEL_ID=dreamina-seedance-2-5-260628 \
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-* **Volcengine Ark:** set `SEEDANCE_BASE_URL=https://ark.cn-beijing.volces.com/api/v3` and `SEEDANCE_MODEL_ID=doubao-seedance-2-5-260628`.
-* **Duration chaining (4–120s):** Seedance 2.5 accepts 4–30s per task. Longer videos chain `return_last_frame: true` → `last_frame_url` (`role: "first_frame"`, `ratio: "adaptive"`) across multiple billed API tasks, then stitch with FFmpeg.
-* **Key safety:** `/health` only reports the environment variable **name** (`seedance_api_key_env`) and a boolean (`seedance_api_key_configured`) — never the secret value.
+### Option B: Local Python (requires `ffmpeg`)
 
-### Option C: Smoke-Testing Without a GPU (`ENGINE_MODE=demo`)
-If you want to verify connectivity, job polling, FFmpeg stitching, and interpolation before setting up a GPU host, explicitly opt into synthetic test-pattern mode (requires `ffmpeg`):
-```bash
-cd backend
-pip install -r requirements.txt
-ENGINE_MODE=demo uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-Demo outputs are visibly badged **`DEMO`** in the API and Android app and are **not** AI videos.
-
-### Optional Security for Public Exposure
-Leave `SERVER_AUTH_TOKEN` empty for zero-auth LAN or Tailscale use. If you expose your backend over the public internet (e.g., behind a reverse proxy/Cloudflare Tunnel), set `SERVER_AUTH_TOKEN` on the server and paste the same token into the Android **Server** tab.
-
----
-
-## Part 2: Build & Install the Android `.apk`
-
-> Note: This repository was authored in a sandbox without a preinstalled JDK/Android SDK, so no prebuilt binary `.apk` is committed. Use **GitHub Actions** (below) or **Android Studio** to compile the real `.apk`.
-
-### Option A: GitHub Releases or Actions (No Local Android SDK Needed)
-* **Releases:** Download `openframe-studio-v*-debug.apk` (along with the backend Python `.whl`/`.tar.gz` and `SHA256SUMS.txt`) from the repository's **Releases** page.
-* **CI artifacts:** Push to a branch or PR to run **Actions → Build Android APK & Test Backend**, then download the **`openframe-studio-debug-apk`** artifact.
-* Transfer `app-debug.apk` to your Android phone (Android 8.0 / API 26+) and install (allow installing from unknown sources if prompted).
-
-### Option B: Android Studio Locally
-1. Open the `android/` directory in Android Studio.
-2. Let Gradle sync (Android Studio generates `gradle-wrapper.jar` automatically from `gradle/wrapper/gradle-wrapper.properties`).
-3. Run **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-
-### Connecting the App to Your Server
-Open the **Server** tab inside OpenFrame Studio:
-* **Android Emulator on same PC:** `http://10.0.2.2:8000`
-* **Phone on same Wi-Fi LAN:** `http://<your-gpu-pc-ip>:8000` (e.g., `http://192.168.1.50:8000`)
-* **Remote over Tailscale:** `http://<tailscale-ip-or-magicdns>:8000`
-
-Tap **Save & Test Connection**. Green `LTX-2.5` indicates ready; amber `DEMO` indicates synthetic smoke-test mode.
-
----
-
-## How 4–120s & 144 fps Work (and Practical Caveats)
-
-* **LTX-2.5 alignment:** Width and height snap automatically to multiples of **32**; frame counts per segment snap to **`8n + 1`** (e.g., 97 frames ≈ 4.0s at 24 fps, 121 ≈ 5.0s, 241 ≈ 10.0s).
-* **Multi-segment chaining (4–120s):** Requests longer than `chunk_seconds` (default 10s, max 20s) are split into balanced segments. Segment 1 uses text-to-video (or your uploaded start image); segments 2..N extract the final frame of the previous segment and feed it into `LTX2ImageToVideoPipeline` for visual continuity. You can optionally supply one storyboard prompt per line in the app. All segments are stitched with FFmpeg.
-* **Frame interpolation (48 / 60 / 120 / 144 fps):** LTX-2.5 natively generates **24 fps** (or 25 fps) video with synchronized **48 kHz** stereo audio. Higher frame rates are synthesized per segment **after** generation via:
-  * `ffmpeg`: optical-flow motion-compensated interpolation (`minterpolate`), portable CPU fallback (slow at 144 fps).
-  * `rife`: neural interpolation via `rife-ncnn-vulkan` (much faster and cleaner motion when installed on a Vulkan GPU).
-* **Mobile playback caveat:** 120 fps and 144 fps MP4s (6× frame count) are significantly larger and take longer to render. Many Android hardware video decoders cap 1080p playback at 60 fps even on 120/144 Hz displays; 48/60 fps offers the best balance of smoothness and compatibility.
-
----
-
-## Running Backend Tests
 ```bash
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+cp .env.example .env   # customize env var NAMES and export your own secrets in your shell
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+You can also rename any provider's env-var **name** (or the chatbot's env-var **name** / base URL) live from the Android **Server** tab (`PUT /api/v1/providers/config`). Names are persisted in `backend/data/provider_keys.json` — secret values are never stored or returned.
+
+### Optional 144 fps Frame Interpolation
+
+* **FFmpeg (`interpolation: "ffmpeg"`):** Built-in `minterpolate` optical-flow synthesis (no extra binary).
+* **RIFE (`interpolation: "rife"`):** Install `rife-ncnn-vulkan` on `PATH` (or set `RIFE_BIN`) for faster GPU-accelerated interpolation toward `48 / 60 / 120 / 144 fps`.
+
+---
+
+## Building the Android APK
+
+1. Open the repository's **Actions** tab on GitHub and download `seedance-studio-debug-apk` from the latest green workflow run (or download from **Releases**).
+2. Or build locally in Android Studio / Gradle (JDK 17 + Android SDK API 35):
+
+```bash
+cd android
+gradle assembleDebug
+```
+
+Install the APK on your Android device (API 26+), open **Server**, enter your backend URL (`http://192.168.x.x:8000` on Wi-Fi or `http://10.0.2.2:8000` in Android Emulator), tap **Save & Test Connection**, and confirm your named API key env vars show **Set**.
+
+---
+
+## Verification
+
+```bash
+cd backend
 pytest tests -v
 ```

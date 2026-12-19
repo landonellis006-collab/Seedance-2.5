@@ -119,11 +119,12 @@ class JobManager:
         record = JobRecord(
             id=job_id,
             status=JobStatus.QUEUED,
-            engine_mode=plan.engine_mode,
+            provider=plan.provider,
+            provider_display_name=plan.provider_display_name,
             model_id=plan.model_id,
             prompt=req.prompt,
             progress=0.0,
-            stage_message="Queued for GPU worker",
+            stage_message=f"Queued for {plan.provider_display_name}",
             current_segment=0,
             total_segments=len(plan.segments),
             output_width=plan.output_width,
@@ -132,7 +133,7 @@ class JobManager:
             target_fps=plan.target_fps,
             interpolation=plan.interpolation,
             duration_seconds=plan.actual_native_duration_seconds,
-            is_synthetic_demo=(plan.engine_mode == "demo"),
+            is_synthetic_demo=(plan.provider == "demo"),
             plan=plan,
         )
         with self._lock:

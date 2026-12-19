@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "openframe-studio-backend"
-version = "1.0.0"
-description = "Self-hosted backend for open-weights LTX-2.5 video generation and FFmpeg/RIFE interpolation"
+name = "seedance-multi-studio-backend"
+version = "2.0.0"
+description = "FastAPI backend & AI Director Agent for Seedance 2.5, HappyWan Prime, Kling 4.5, and PixVerse V7 with 4-120s chaining and FFmpeg/RIFE interpolation up to 144 fps"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
@@ -19,21 +19,6 @@ dependencies = [
 dev = [
     "pytest>=8.0.0",
     "build>=1.2.0",
-]
-gpu = [
-    "torch>=2.7.0",
-    "diffusers>=0.40.0",
-    "transformers>=4.48.0",
-    "accelerate>=1.2.0",
-    "safetensors>=0.4.5",
-    "huggingface_hub>=0.28.0",
-    "pillow>=10.0.0",
-    "numpy>=1.26.0",
-    "scipy>=1.13.0",
-    "av>=13.0.0",
-    "soundfile>=0.12.1",
-    "imageio>=2.35.0",
-    "imageio-ffmpeg>=0.5.1",
 ]
 
 [tool.pytest.ini_options]

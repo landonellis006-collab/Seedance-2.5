@@ -21,9 +21,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -50,9 +55,9 @@ fun ServerTab(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Self-Hosted Backend Connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Backend Server Connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Connect directly to your own GPU PC, home server, Tailscale IP, or cloud VM running backend/app/main.py. No login, subscription, or third-party API key is required.",
+                    "Point the app at your Seedance 2.5 Studio FastAPI backend (Docker, LAN, Tailscale, or cloud VM). Secret API key values live strictly on the server — you only name the env vars here.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -67,7 +72,7 @@ fun ServerTab(
                 OutlinedTextField(
                     value = state.bearerTokenInput,
                     onValueChange = viewModel::updateBearerTokenInput,
-                    label = { Text("Optional server bearer token (leave blank for LAN)") },
+                    label = { Text("Optional server bearer token (blank for LAN)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -104,37 +109,56 @@ fun ServerTab(
                 colors = CardDefaults.cardColors(containerColor = CinemaSurface),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Server Capabilities", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    StatusRow("Engine mode", caps.engineMode.uppercase(), !caps.isDemoMode)
-                    StatusRow("Model ID", caps.modelId, true)
-                    if (caps.engineMode == "seedance25") {
-                        StatusRow(
-                            "Seedance endpoint",
-                            caps.seedanceBaseUrl ?: "BytePlus ModelArk",
-                            true,
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Named API Key Env Vars (All 4 Models + Agent)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Rename each environment variable to match your own server env (e.g. MY_SEEDANCE_KEY, MY_HW_KEY, MY_KLING_KEY, MY_PV_KEY, MY_LLM_KEY). Values stay hidden on the server.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    caps.providers.filterNot { it.isDemo }.forEach { provider ->
+                        ProviderKeyEditor(
+                            title = provider.displayName,
+                            subtitle = "${provider.vendor} • max ${provider.maxChunkSeconds}s/seg",
+                            currentEnv = provider.apiKeyEnv,
+                            currentBaseUrl = provider.baseUrl,
+                            configured = provider.apiKeyConfigured,
+                            saving = state.savingProviderTarget == provider.id,
+                            onSave = { envName, baseUrl ->
+                                viewModel.saveProviderKeyEnv(provider.id, envName, baseUrl)
+                            },
                         )
-                        StatusRow(
-                            "API key env var",
-                            caps.seedanceApiKeyEnv ?: "ARK_API_KEY",
-                            caps.seedanceApiKeyConfigured,
-                        )
-                        StatusRow(
-                            "API key status",
-                            if (caps.seedanceApiKeyConfigured) "Configured on server" else "Missing on server",
-                            caps.seedanceApiKeyConfigured,
-                        )
-                    } else {
-                        StatusRow(
-                            "CUDA GPU",
-                            if (caps.cudaAvailable) "${caps.gpuName ?: "CUDA"} (${caps.vramGb ?: 0.0} GB)" else "Not detected",
-                            caps.cudaAvailable,
-                        )
-                        StatusRow("Diffusers LTX2Pipeline", if (caps.diffusersAvailable) "Ready" else "Missing", caps.diffusersAvailable)
+                        HorizontalDivider()
                     }
+
+                    ProviderKeyEditor(
+                        title = "AI Director Chatbot Agent",
+                        subtitle = "${caps.chatbotModel} (optional — uses local planner when unset)",
+                        currentEnv = caps.chatbotApiKeyEnv,
+                        currentBaseUrl = caps.chatbotBaseUrl,
+                        configured = caps.chatbotApiKeyConfigured,
+                        saving = state.savingProviderTarget == "chatbot",
+                        onSave = { envName, baseUrl ->
+                            viewModel.saveProviderKeyEnv("chatbot", envName, baseUrl)
+                        },
+                    )
+                }
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CinemaSurface),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Media Pipeline Capabilities", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     StatusRow("FFmpeg stitching & flow", if (caps.ffmpegAvailable) "Ready" else "Missing", caps.ffmpegAvailable)
                     StatusRow("RIFE Vulkan interpolator", if (caps.rifeAvailable) "Ready" else "Not installed", caps.rifeAvailable)
-                    StatusRow("Duration limits", "${caps.minDurationSeconds}–${caps.maxDurationSeconds}s (max chunk ${caps.maxChunkSeconds}s)", true)
+                    StatusRow("Duration range", "${caps.minDurationSeconds}–${caps.maxDurationSeconds}s", true)
                     if (caps.notes.isNotEmpty()) {
                         HorizontalDivider()
                         caps.notes.forEach { note ->
@@ -144,29 +168,57 @@ fun ServerTab(
                 }
             }
         }
+    }
+}
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = CinemaSurface),
+@Composable
+private fun ProviderKeyEditor(
+    title: String,
+    subtitle: String,
+    currentEnv: String,
+    currentBaseUrl: String,
+    configured: Boolean,
+    saving: Boolean,
+    onSave: (String, String) -> Unit,
+) {
+    var envInput by remember(currentEnv) { mutableStateOf(currentEnv) }
+    var urlInput by remember(currentBaseUrl) { mutableStateOf(currentBaseUrl) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        StatusRow(
+            label = title,
+            value = if (configured) "Set ($currentEnv)" else "Not set ($currentEnv)",
+            ok = configured,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = envInput,
+            onValueChange = { envInput = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' } },
+            label = { Text("Env var name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = urlInput,
+            onValueChange = { urlInput = it },
+            label = { Text("Endpoint base URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedButton(
+            onClick = { onSave(envInput, urlInput) },
+            enabled = !saving && envInput.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Supported Engine Modes", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "• ENGINE_MODE=seedance25 — calls BytePlus ModelArk, Volcengine Ark, or any Ark-compatible Seedance 2.5 endpoint using the server env var named by SEEDANCE_API_KEY_ENV (default: ARK_API_KEY). Never hardcode API keys in the APK.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "• ENGINE_MODE=ltx25 — runs Lightricks/LTX-2.5-Diffusers locally on your own CUDA GPU (32 GB+ VRAM recommended) with no API fees.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "• Tip: Use http://10.0.2.2:8000 from Android Emulator, your PC's LAN IP (http://192.168.x.x:8000) on Wi-Fi, or Tailscale for remote access.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (saving) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                Spacer(modifier = Modifier.width(6.dp))
             }
+            Text("Save $title Env Var Name")
         }
     }
 }
@@ -178,9 +230,9 @@ private fun StatusRow(label: String, value: String, ok: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,

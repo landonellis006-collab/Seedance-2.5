@@ -7,11 +7,16 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.openframestudio.video.OpenFrameApp
+import com.openframestudio.video.data.AgentChatRequest
+import com.openframestudio.video.data.AgentStoryboardPlan
 import com.openframestudio.video.data.CapabilitiesResponse
+import com.openframestudio.video.data.ChatMessage
 import com.openframestudio.video.data.GenerateRequest
 import com.openframestudio.video.data.GenerationPlan
 import com.openframestudio.video.data.InterpolationEngine
 import com.openframestudio.video.data.JobRecord
+import com.openframestudio.video.data.ProviderConfigUpdate
+import com.openframestudio.video.data.ProviderInfo
 import com.openframestudio.video.data.ResolutionPreset
 import com.openframestudio.video.data.ServerSettings
 import com.openframestudio.video.data.StudioPresets
@@ -29,6 +34,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 
+data class AgentUiMessage(
+    val id: Long,
+    val role: String,
+    val content: String,
+    val mode: String? = null,
+    val plan: AgentStoryboardPlan? = null,
+)
+
 data class StudioUiState(
     val serverUrlInput: String = ServerSettings.DEFAULT_SERVER_URL,
     val bearerTokenInput: String = "",
@@ -36,17 +49,19 @@ data class StudioUiState(
     val capabilities: CapabilitiesResponse? = null,
     val connectionChecking: Boolean = false,
     val connectionError: String? = null,
+    val savingProviderTarget: String? = null,
 
+    val selectedProvider: String = "seedance25",
+    val apiKeyEnvOverrideInput: String = "",
     val prompt: String = "",
     val negativePrompt: String = StudioPresets.DEFAULT_NEGATIVE_PROMPT,
     val segmentPromptsText: String = "",
-    val durationSeconds: Int = 8,
-    val chunkSeconds: Int = 10,
-    val selectedResolution: ResolutionPreset = StudioPresets.resolutions.first(),
+    val durationSeconds: Int = 10,
+    val chunkSeconds: Int = 30,
+    val selectedResolution: ResolutionPreset = StudioPresets.resolutions[1], // 1280x720
     val nativeFps: Int = 24,
     val targetFps: Int = 60,
     val interpolation: InterpolationEngine = InterpolationEngine.FFMPEG,
-    val twoStageUpscale: Boolean = false,
     val generateAudio: Boolean = true,
     val seedInput: String = "",
     val startImageId: String? = null,
@@ -57,11 +72,37 @@ data class StudioUiState(
     val planning: Boolean = false,
     val submitting: Boolean = false,
 
+    // AI Director Chatbot Agent state
+    val agentPreferredProvider: String? = null, // null = Auto-pick from chat
+    val agentInput: String = "",
+    val agentSending: Boolean = false,
+    val agentMessages: List<AgentUiMessage> = listOf(
+        AgentUiMessage(
+            id = 1L,
+            role = "assistant",
+            content = "Tell me the story, duration (4–120s), FPS (up to 144), and which model to direct — " +
+                "Seedance 2.5, HappyWan Prime, Kling 4.5, or PixVerse V7. I will write a multi-segment " +
+                "continuity storyboard you can launch with one tap.",
+            mode = "local_planner",
+        ),
+    ),
+
     val jobs: List<JobRecord> = emptyList(),
     val jobsRefreshing: Boolean = false,
     val busyJobIds: Set<String> = emptySet(),
     val playingJobId: String? = null,
-)
+) {
+    fun providerInfo(providerId: String): ProviderInfo? =
+        capabilities?.providers?.firstOrNull { it.id == providerId }
+
+    val activeProviderInfo: ProviderInfo?
+        get() = providerInfo(selectedProvider)
+
+    val activeMaxChunkSeconds: Int
+        get() = activeProviderInfo?.maxChunkSeconds
+            ?: StudioPresets.defaultModels.firstOrNull { it.id == selectedProvider }?.maxChunkSeconds
+            ?: 30
+}
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as OpenFrameApp
@@ -75,6 +116,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     private var pollingJob: Job? = null
+    private var nextMessageId: Long = 2L
 
     init {
         viewModelScope.launch {
@@ -104,8 +146,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pollingJob = viewModelScope.launch {
             while (isActive) {
                 delay(2500L)
-                val current = _uiState.value
-                if (current.jobs.any { it.isActive }) {
+                if (_uiState.value.jobs.any { it.isActive }) {
                     refreshJobs(silent = true)
                 }
             }
@@ -116,19 +157,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _messages.tryEmit(message)
     }
 
-    fun updateServerUrlInput(value: String) {
-        _uiState.update { it.copy(serverUrlInput = value) }
-    }
-
-    fun updateBearerTokenInput(value: String) {
-        _uiState.update { it.copy(bearerTokenInput = value) }
-    }
+    fun updateServerUrlInput(value: String) = _uiState.update { it.copy(serverUrlInput = value) }
+    fun updateBearerTokenInput(value: String) = _uiState.update { it.copy(bearerTokenInput = value) }
 
     fun saveAndTestServer() {
         val url = StudioPresets.normalizeServerUrl(_uiState.value.serverUrlInput)
         val token = _uiState.value.bearerTokenInput.trim()
         if (url.isEmpty()) {
-            _uiState.update { it.copy(connectionError = "Enter your self-hosted backend URL.") }
+            _uiState.update { it.copy(connectionError = "Enter your backend server URL.") }
             return
         }
         viewModelScope.launch {
@@ -157,20 +193,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     } else {
                         current.interpolation
                     }
+                    val validProvider = if (caps.providers.any { it.id == current.selectedProvider }) {
+                        current.selectedProvider
+                    } else {
+                        caps.defaultProvider
+                    }
+                    val maxChunk = caps.providers.firstOrNull { it.id == validProvider }?.maxChunkSeconds ?: 30
                     current.copy(
                         capabilities = caps,
+                        selectedProvider = validProvider,
+                        chunkSeconds = current.chunkSeconds.coerceIn(4, maxChunk),
                         connectionChecking = false,
                         connectionError = null,
                         interpolation = adjustedInterp,
                     )
                 }
                 if (!silent) {
-                    val modeText = when {
-                        caps.isDemoMode -> "DEMO mode"
-                        caps.engineMode == "seedance25" -> "Seedance 2.5 (${caps.seedanceApiKeyEnv ?: "ARK_API_KEY"})"
-                        else -> "LTX-2.5 engine"
-                    }
-                    toast("Connected to $modeText")
+                    val readyCount = caps.providers.count { !it.isDemo && it.apiKeyConfigured }
+                    toast("Connected ($readyCount/4 model keys set on server)")
                 }
             } catch (err: Exception) {
                 _uiState.update {
@@ -185,19 +225,67 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun saveProviderKeyEnv(target: String, envName: String, baseUrl: String? = null) {
+        val cleanedEnv = envName.trim().uppercase()
+        if (cleanedEnv.isEmpty()) {
+            toast("Enter an environment variable name (e.g. MY_KLING_KEY).")
+            return
+        }
+        val settings = _uiState.value.activeSettings
+        viewModelScope.launch {
+            _uiState.update { it.copy(savingProviderTarget = target) }
+            try {
+                val updated = client.updateProviderConfig(
+                    serverUrl = settings.serverUrl,
+                    token = settings.bearerToken,
+                    update = ProviderConfigUpdate(
+                        target = target,
+                        apiKeyEnv = cleanedEnv,
+                        baseUrl = baseUrl?.trim()?.takeIf { it.isNotEmpty() },
+                    ),
+                )
+                _uiState.update { it.copy(capabilities = updated, savingProviderTarget = null) }
+                val configured = if (target == "chatbot") {
+                    updated.chatbotApiKeyConfigured
+                } else {
+                    updated.providers.firstOrNull { it.id == target }?.apiKeyConfigured == true
+                }
+                val label = if (configured) "configured on server" else "not yet exported on server"
+                toast("Key env '$cleanedEnv' saved ($label)")
+            } catch (err: Exception) {
+                _uiState.update { it.copy(savingProviderTarget = null) }
+                toast("Update failed: ${err.message}")
+            }
+        }
+    }
+
+    fun selectProvider(providerId: String) {
+        _uiState.update { current ->
+            val maxChunk = current.providerInfo(providerId)?.maxChunkSeconds
+                ?: StudioPresets.defaultModels.firstOrNull { it.id == providerId }?.maxChunkSeconds
+                ?: 30
+            current.copy(
+                selectedProvider = providerId,
+                chunkSeconds = current.chunkSeconds.coerceIn(4, maxChunk),
+                previewPlan = null,
+            )
+        }
+    }
+
+    fun updateApiKeyEnvOverride(value: String) = _uiState.update {
+        it.copy(apiKeyEnvOverrideInput = value.trim().uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }, previewPlan = null)
+    }
+
     fun updatePrompt(value: String) = _uiState.update { it.copy(prompt = value, previewPlan = null) }
     fun updateNegativePrompt(value: String) = _uiState.update { it.copy(negativePrompt = value) }
     fun updateSegmentPromptsText(value: String) = _uiState.update { it.copy(segmentPromptsText = value, previewPlan = null) }
     fun updateDuration(seconds: Int) = _uiState.update { it.copy(durationSeconds = seconds.coerceIn(4, 120), previewPlan = null) }
-    fun updateChunkSeconds(seconds: Int) {
-        val cap = _uiState.value.capabilities?.maxChunkSeconds ?: 30
-        _uiState.update { it.copy(chunkSeconds = seconds.coerceIn(4, cap), previewPlan = null) }
+    fun updateChunkSeconds(seconds: Int) = _uiState.update {
+        it.copy(chunkSeconds = seconds.coerceIn(4, it.activeMaxChunkSeconds), previewPlan = null)
     }
     fun selectResolution(preset: ResolutionPreset) = _uiState.update { it.copy(selectedResolution = preset, previewPlan = null) }
-    fun selectNativeFps(fps: Int) = _uiState.update { it.copy(nativeFps = fps, previewPlan = null) }
     fun selectTargetFps(fps: Int) = _uiState.update { it.copy(targetFps = fps, previewPlan = null) }
     fun selectInterpolation(engine: InterpolationEngine) = _uiState.update { it.copy(interpolation = engine, previewPlan = null) }
-    fun toggleTwoStageUpscale(enabled: Boolean) = _uiState.update { it.copy(twoStageUpscale = enabled, previewPlan = null) }
     fun toggleGenerateAudio(enabled: Boolean) = _uiState.update { it.copy(generateAudio = enabled) }
     fun updateSeed(value: String) = _uiState.update { it.copy(seedInput = value.filter { ch -> ch.isDigit() }) }
 
@@ -245,25 +333,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private fun buildRequest(state: StudioUiState): GenerateRequest? {
         val cleanedPrompt = state.prompt.trim()
         if (cleanedPrompt.length < 3) return null
-        val segments = state.segmentPromptsText
-            .lines()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        val parsedSeed = state.seedInput.toIntOrNull()
+        val segments = state.segmentPromptsText.lines().map { it.trim() }.filter { it.isNotEmpty() }
         return GenerateRequest(
+            provider = state.selectedProvider,
+            apiKeyEnvOverride = state.apiKeyEnvOverrideInput.takeIf { it.isNotBlank() },
             prompt = cleanedPrompt,
             negativePrompt = state.negativePrompt.trim().ifEmpty { StudioPresets.DEFAULT_NEGATIVE_PROMPT },
             segmentPrompts = segments,
             durationSeconds = state.durationSeconds,
-            chunkSeconds = state.chunkSeconds,
+            chunkSeconds = state.chunkSeconds.coerceIn(4, state.activeMaxChunkSeconds),
             width = state.selectedResolution.width,
             height = state.selectedResolution.height,
             nativeFps = state.nativeFps,
             targetFps = state.targetFps,
             interpolation = state.interpolation.wireValue,
-            twoStageUpscale = state.twoStageUpscale,
             generateAudio = state.generateAudio,
-            seed = parsedSeed,
+            seed = state.seedInput.toIntOrNull(),
             startImageId = state.startImageId,
         )
     }
@@ -294,14 +379,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             toast("Enter a descriptive prompt (at least 3 characters).")
             return
         }
+        launchRequest(req, onSubmitted)
+    }
+
+    private fun launchRequest(req: GenerateRequest, onSubmitted: () -> Unit) {
+        val settings = _uiState.value.activeSettings
         viewModelScope.launch {
             _uiState.update { it.copy(submitting = true) }
             try {
-                val created = client.submitJob(
-                    state.activeSettings.serverUrl,
-                    state.activeSettings.bearerToken,
-                    req,
-                )
+                val created = client.submitJob(settings.serverUrl, settings.bearerToken, req)
                 _uiState.update {
                     it.copy(
                         submitting = false,
@@ -309,13 +395,102 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         previewPlan = created.plan,
                     )
                 }
-                toast("Job queued (${created.totalSegments} segment(s), ${created.targetFps} fps)")
+                toast("Queued on ${created.providerDisplayName} (${created.totalSegments} seg, ${created.targetFps} fps)")
                 onSubmitted()
             } catch (err: Exception) {
                 _uiState.update { it.copy(submitting = false) }
                 toast("Submit failed: ${err.message}")
             }
         }
+    }
+
+    // ---- AI Director Chatbot Agent ----
+
+    fun selectAgentPreferredProvider(providerId: String?) {
+        _uiState.update { it.copy(agentPreferredProvider = providerId) }
+    }
+
+    fun updateAgentInput(value: String) {
+        _uiState.update { it.copy(agentInput = value) }
+    }
+
+    fun sendAgentMessage() {
+        val state = _uiState.value
+        val text = state.agentInput.trim()
+        if (text.isEmpty() || state.agentSending) return
+
+        val userMsg = AgentUiMessage(id = nextMessageId++, role = "user", content = text)
+        val updatedHistory = state.agentMessages + userMsg
+        _uiState.update { it.copy(agentMessages = updatedHistory, agentInput = "", agentSending = true) }
+
+        viewModelScope.launch {
+            try {
+                val payload = AgentChatRequest(
+                    messages = updatedHistory.map { ChatMessage(role = it.role, content = it.content) },
+                    preferredProvider = state.agentPreferredProvider,
+                    defaultDurationSeconds = state.durationSeconds.coerceIn(4, 120),
+                    defaultTargetFps = state.targetFps,
+                    defaultInterpolation = state.interpolation.wireValue,
+                )
+                val resp = client.agentChat(state.activeSettings.serverUrl, state.activeSettings.bearerToken, payload)
+                val assistantMsg = AgentUiMessage(
+                    id = nextMessageId++,
+                    role = "assistant",
+                    content = resp.reply,
+                    mode = resp.mode,
+                    plan = resp.plan,
+                )
+                _uiState.update { it.copy(agentMessages = it.agentMessages + assistantMsg, agentSending = false) }
+            } catch (err: Exception) {
+                val errMsg = AgentUiMessage(
+                    id = nextMessageId++,
+                    role = "assistant",
+                    content = "Could not reach the director agent: ${err.message}",
+                )
+                _uiState.update { it.copy(agentMessages = it.agentMessages + errMsg, agentSending = false) }
+            }
+        }
+    }
+
+    fun applyStoryboardToGenerateTab(plan: AgentStoryboardPlan, onOpenGenerate: () -> Unit) {
+        val matchedRes = StudioPresets.resolutions.minByOrNull {
+            kotlin.math.abs(it.width - plan.width) + kotlin.math.abs(it.height - plan.height)
+        } ?: StudioPresets.resolutions[1]
+        val interp = InterpolationEngine.entries.firstOrNull { it.wireValue == plan.interpolation }
+            ?: InterpolationEngine.FFMPEG
+        _uiState.update {
+            it.copy(
+                selectedProvider = plan.provider,
+                prompt = plan.globalPrompt,
+                segmentPromptsText = plan.segmentPrompts.joinToString("\n"),
+                durationSeconds = plan.durationSeconds.coerceIn(4, 120),
+                chunkSeconds = plan.chunkSeconds.coerceIn(4, 60),
+                selectedResolution = matchedRes,
+                targetFps = plan.targetFps,
+                interpolation = interp,
+                generateAudio = plan.generateAudio,
+                previewPlan = null,
+            )
+        }
+        toast("Loaded ${plan.providerDisplayName} storyboard into Generate tab")
+        onOpenGenerate()
+    }
+
+    fun launchStoryboardPlan(plan: AgentStoryboardPlan, onSubmitted: () -> Unit) {
+        val req = GenerateRequest(
+            provider = plan.provider,
+            prompt = plan.globalPrompt.ifBlank { plan.title },
+            segmentPrompts = plan.segmentPrompts,
+            durationSeconds = plan.durationSeconds.coerceIn(4, 120),
+            chunkSeconds = plan.chunkSeconds.coerceIn(4, 60),
+            width = plan.width,
+            height = plan.height,
+            nativeFps = plan.nativeFps,
+            targetFps = plan.targetFps,
+            interpolation = plan.interpolation,
+            generateAudio = plan.generateAudio,
+        )
+        launchRequest(req, onSubmitted)
     }
 
     fun refreshJobs(silent: Boolean = false) {
@@ -380,9 +555,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun videoStreamUrl(jobId: String): String {
-        return client.videoUrl(_uiState.value.activeSettings.serverUrl, jobId)
-    }
+    fun videoStreamUrl(jobId: String): String =
+        client.videoUrl(_uiState.value.activeSettings.serverUrl, jobId)
 
     fun saveVideoToGallery(job: JobRecord) {
         val settings = _uiState.value.activeSettings
@@ -396,7 +570,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val result = VideoSaver.saveToMovies(
                     context = app,
                     sourceFile = cached,
-                    displayName = "openframe_${job.id}_${job.targetFps}fps.mp4",
+                    displayName = "${job.provider}_${job.id}_${job.targetFps}fps.mp4",
                 )
                 toast(result)
             } catch (err: Exception) {

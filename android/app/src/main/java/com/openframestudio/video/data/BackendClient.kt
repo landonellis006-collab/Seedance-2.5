@@ -69,6 +69,34 @@ class BackendClient {
         return gson.fromJson(executeString(req), CapabilitiesResponse::class.java)
     }
 
+    suspend fun updateProviderConfig(
+        serverUrl: String,
+        token: String,
+        update: ProviderConfigUpdate,
+    ): CapabilitiesResponse {
+        val base = StudioPresets.normalizeServerUrl(serverUrl)
+        val req = Request.Builder()
+            .url("$base/api/v1/providers/config")
+            .put(gson.toJson(update).toRequestBody(jsonMediaType))
+            .withOptionalAuth(token)
+            .build()
+        return gson.fromJson(executeString(req), CapabilitiesResponse::class.java)
+    }
+
+    suspend fun agentChat(
+        serverUrl: String,
+        token: String,
+        payload: AgentChatRequest,
+    ): AgentChatResponse {
+        val base = StudioPresets.normalizeServerUrl(serverUrl)
+        val req = Request.Builder()
+            .url("$base/api/v1/agent/chat")
+            .post(gson.toJson(payload).toRequestBody(jsonMediaType))
+            .withOptionalAuth(token)
+            .build()
+        return gson.fromJson(executeString(req), AgentChatResponse::class.java)
+    }
+
     suspend fun plan(serverUrl: String, token: String, payload: GenerateRequest): GenerationPlan {
         val base = StudioPresets.normalizeServerUrl(serverUrl)
         val req = Request.Builder()

@@ -23,28 +23,71 @@ data class ResolutionPreset(
     val aspect: String,
 )
 
+data class ModelCatalogItem(
+    val id: String,
+    val displayName: String,
+    val shortName: String,
+    val defaultKeyEnv: String,
+    val maxChunkSeconds: Int,
+    val hint: String,
+)
+
 object StudioPresets {
     const val DEFAULT_NEGATIVE_PROMPT =
         "blurry, distorted, low quality, flickering, watermark, text overlay, " +
-            "static frame, deformed anatomy, compression artifacts"
+            "deformed anatomy, compression artifacts"
+
+    val defaultModels = listOf(
+        ModelCatalogItem(
+            id = "seedance25",
+            displayName = "Seedance 2.5",
+            shortName = "Seedance 2.5",
+            defaultKeyEnv = "ARK_API_KEY",
+            maxChunkSeconds = 30,
+            hint = "BytePlus ModelArk / Ark-compatible • 4–30s/seg • 480p–1080p",
+        ),
+        ModelCatalogItem(
+            id = "happywan_prime",
+            displayName = "HappyWan Prime",
+            shortName = "HappyWan Prime",
+            defaultKeyEnv = "DASHSCOPE_API_KEY",
+            maxChunkSeconds = 45,
+            hint = "Alibaba Model Studio / QwenCloud • 2–45s/seg • 480p–1080p",
+        ),
+        ModelCatalogItem(
+            id = "kling_4_5",
+            displayName = "Kling 4.5",
+            shortName = "Kling 4.5",
+            defaultKeyEnv = "KLING_API_KEY",
+            maxChunkSeconds = 45,
+            hint = "Kling 4.5 Preview • 3–45s/seg • 480p / 1080p",
+        ),
+        ModelCatalogItem(
+            id = "pixverse_v7",
+            displayName = "PixVerse V7",
+            shortName = "PixVerse V7",
+            defaultKeyEnv = "PIXVERSE_API_KEY",
+            maxChunkSeconds = 60,
+            hint = "PixVerse V7 • 3–60s/seg • 480p–2K + [0.0s] timestamps",
+        ),
+    )
 
     val resolutions = listOf(
-        ResolutionPreset("landscape_544", "960×544 (Fast 16:9)", 960, 544, "16:9"),
-        ResolutionPreset("landscape_720", "1280×704 (HD 16:9)", 1280, 704, "16:9"),
-        ResolutionPreset("landscape_1080", "1920×1088 (FHD 16:9)", 1920, 1088, "16:9"),
-        ResolutionPreset("portrait_544", "544×960 (Vertical 9:16)", 544, 960, "9:16"),
-        ResolutionPreset("portrait_720", "704×1280 (Vertical HD)", 704, 1280, "9:16"),
-        ResolutionPreset("square_640", "640×640 (Square 1:1)", 640, 640, "1:1"),
+        ResolutionPreset("landscape_480", "854×480 (Draft 16:9)", 854, 480, "16:9"),
+        ResolutionPreset("landscape_720", "1280×720 (HD 16:9)", 1280, 720, "16:9"),
+        ResolutionPreset("landscape_1080", "1920×1080 (FHD 16:9)", 1920, 1080, "16:9"),
+        ResolutionPreset("landscape_2k", "2560×1440 (2K PixVerse)", 2560, 1440, "16:9"),
+        ResolutionPreset("portrait_720", "720×1280 (Vertical 9:16)", 720, 1280, "9:16"),
+        ResolutionPreset("portrait_1080", "1080×1920 (FHD 9:16)", 1080, 1920, "9:16"),
+        ResolutionPreset("square_720", "720×720 (Square 1:1)", 720, 720, "1:1"),
     )
 
     val nativeFpsOptions = listOf(24, 25)
     val targetFpsOptions = listOf(24, 48, 60, 120, 144)
 
-    fun alignMultipleOf32(value: Int, min: Int = 256, max: Int = 2048): Int {
-        val clamped = value.coerceIn(min, max)
-        val rounded = (clamped / 32.0).roundToInt() * 32
-        return rounded.coerceIn(min, max)
-    }
+    fun modelDisplayName(providerId: String): String =
+        defaultModels.firstOrNull { it.id == providerId }?.displayName
+            ?: if (providerId == "demo") "Synthetic Demo" else providerId
 
     fun estimateSegmentCount(durationSeconds: Int, chunkSeconds: Int): Int {
         val cap = chunkSeconds.coerceAtLeast(4)
@@ -76,21 +119,20 @@ object StudioPresets {
 }
 
 data class GenerateRequest(
+    @SerializedName("provider") val provider: String? = "seedance25",
+    @SerializedName("api_key_env_override") val apiKeyEnvOverride: String? = null,
     @SerializedName("prompt") val prompt: String,
     @SerializedName("negative_prompt") val negativePrompt: String = StudioPresets.DEFAULT_NEGATIVE_PROMPT,
     @SerializedName("segment_prompts") val segmentPrompts: List<String> = emptyList(),
-    @SerializedName("duration_seconds") val durationSeconds: Int = 8,
-    @SerializedName("chunk_seconds") val chunkSeconds: Int = 10,
-    @SerializedName("width") val width: Int = 960,
-    @SerializedName("height") val height: Int = 544,
+    @SerializedName("duration_seconds") val durationSeconds: Int = 10,
+    @SerializedName("chunk_seconds") val chunkSeconds: Int = 30,
+    @SerializedName("width") val width: Int = 1280,
+    @SerializedName("height") val height: Int = 720,
     @SerializedName("native_fps") val nativeFps: Int = 24,
     @SerializedName("target_fps") val targetFps: Int = 60,
     @SerializedName("interpolation") val interpolation: String = InterpolationEngine.FFMPEG.wireValue,
-    @SerializedName("two_stage_upscale") val twoStageUpscale: Boolean = false,
     @SerializedName("generate_audio") val generateAudio: Boolean = true,
     @SerializedName("seed") val seed: Int? = null,
-    @SerializedName("num_inference_steps") val numInferenceSteps: Int = 30,
-    @SerializedName("guidance_scale") val guidanceScale: Float = 3.0f,
     @SerializedName("start_image_id") val startImageId: String? = null,
 )
 
@@ -106,14 +148,13 @@ data class SegmentPlan(
 )
 
 data class GenerationPlan(
-    @SerializedName("engine_mode") val engineMode: String = "ltx25",
+    @SerializedName("provider") val provider: String = "seedance25",
+    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.5",
     @SerializedName("model_id") val modelId: String = "",
-    @SerializedName("requested_width") val requestedWidth: Int = 0,
-    @SerializedName("requested_height") val requestedHeight: Int = 0,
-    @SerializedName("aligned_width") val alignedWidth: Int = 0,
-    @SerializedName("aligned_height") val alignedHeight: Int = 0,
-    @SerializedName("stage1_width") val stage1Width: Int = 0,
-    @SerializedName("stage1_height") val stage1Height: Int = 0,
+    @SerializedName("api_key_env") val apiKeyEnv: String = "",
+    @SerializedName("api_key_configured") val apiKeyConfigured: Boolean = false,
+    @SerializedName("resolution_tier") val resolutionTier: String = "720p",
+    @SerializedName("aspect_ratio") val aspectRatio: String = "16:9",
     @SerializedName("output_width") val outputWidth: Int = 0,
     @SerializedName("output_height") val outputHeight: Int = 0,
     @SerializedName("requested_duration_seconds") val requestedDurationSeconds: Int = 0,
@@ -131,7 +172,8 @@ data class GenerationPlan(
 data class JobRecord(
     @SerializedName("id") val id: String = "",
     @SerializedName("status") val status: String = "queued",
-    @SerializedName("engine_mode") val engineMode: String = "ltx25",
+    @SerializedName("provider") val provider: String = "seedance25",
+    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.5",
     @SerializedName("model_id") val modelId: String = "",
     @SerializedName("prompt") val prompt: String = "",
     @SerializedName("progress") val progress: Float = 0f,
@@ -166,20 +208,38 @@ data class UploadImageResponse(
     @SerializedName("content_type") val contentType: String = "",
 )
 
+data class ProviderInfo(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    @SerializedName("vendor") val vendor: String = "",
+    @SerializedName("base_url") val baseUrl: String = "",
+    @SerializedName("model_id") val modelId: String = "",
+    @SerializedName("api_key_env") val apiKeyEnv: String = "",
+    @SerializedName("api_key_configured") val apiKeyConfigured: Boolean = false,
+    @SerializedName("min_chunk_seconds") val minChunkSeconds: Int = 4,
+    @SerializedName("max_chunk_seconds") val maxChunkSeconds: Int = 30,
+    @SerializedName("resolutions") val resolutions: List<String> = emptyList(),
+    @SerializedName("supports_last_frame_chain") val supportsLastFrameChain: Boolean = true,
+    @SerializedName("is_demo") val isDemo: Boolean = false,
+)
+
+data class ProviderConfigUpdate(
+    @SerializedName("target") val target: String,
+    @SerializedName("api_key_env") val apiKeyEnv: String,
+    @SerializedName("base_url") val baseUrl: String? = null,
+    @SerializedName("model_id") val modelId: String? = null,
+)
+
 data class CapabilitiesResponse(
     @SerializedName("status") val status: String = "ok",
     @SerializedName("app") val app: String = "",
-    @SerializedName("engine_mode") val engineMode: String = "ltx25",
-    @SerializedName("model_id") val modelId: String = "",
-    @SerializedName("is_demo_mode") val isDemoMode: Boolean = false,
+    @SerializedName("default_provider") val defaultProvider: String = "seedance25",
     @SerializedName("auth_required") val authRequired: Boolean = false,
-    @SerializedName("cuda_available") val cudaAvailable: Boolean = false,
-    @SerializedName("gpu_name") val gpuName: String? = null,
-    @SerializedName("vram_gb") val vramGb: Double? = null,
-    @SerializedName("diffusers_available") val diffusersAvailable: Boolean = false,
-    @SerializedName("seedance_base_url") val seedanceBaseUrl: String? = null,
-    @SerializedName("seedance_api_key_env") val seedanceApiKeyEnv: String? = null,
-    @SerializedName("seedance_api_key_configured") val seedanceApiKeyConfigured: Boolean = false,
+    @SerializedName("providers") val providers: List<ProviderInfo> = emptyList(),
+    @SerializedName("chatbot_base_url") val chatbotBaseUrl: String = "",
+    @SerializedName("chatbot_model") val chatbotModel: String = "",
+    @SerializedName("chatbot_api_key_env") val chatbotApiKeyEnv: String = "OPENAI_API_KEY",
+    @SerializedName("chatbot_api_key_configured") val chatbotApiKeyConfigured: Boolean = false,
     @SerializedName("ffmpeg_available") val ffmpegAvailable: Boolean = false,
     @SerializedName("ffprobe_available") val ffprobeAvailable: Boolean = false,
     @SerializedName("rife_available") val rifeAvailable: Boolean = false,
@@ -187,6 +247,45 @@ data class CapabilitiesResponse(
     @SerializedName("target_fps_options") val targetFpsOptions: List<Int> = listOf(24, 48, 60, 120, 144),
     @SerializedName("min_duration_seconds") val minDurationSeconds: Int = 4,
     @SerializedName("max_duration_seconds") val maxDurationSeconds: Int = 120,
-    @SerializedName("max_chunk_seconds") val maxChunkSeconds: Int = 20,
     @SerializedName("notes") val notes: List<String> = emptyList(),
+)
+
+data class ChatMessage(
+    @SerializedName("role") val role: String,
+    @SerializedName("content") val content: String,
+)
+
+data class AgentChatRequest(
+    @SerializedName("messages") val messages: List<ChatMessage>,
+    @SerializedName("preferred_provider") val preferredProvider: String? = null,
+    @SerializedName("default_duration_seconds") val defaultDurationSeconds: Int = 60,
+    @SerializedName("default_target_fps") val defaultTargetFps: Int = 60,
+    @SerializedName("default_interpolation") val defaultInterpolation: String = InterpolationEngine.FFMPEG.wireValue,
+)
+
+data class AgentStoryboardPlan(
+    @SerializedName("title") val title: String = "",
+    @SerializedName("provider") val provider: String = "seedance25",
+    @SerializedName("provider_display_name") val providerDisplayName: String = "Seedance 2.5",
+    @SerializedName("api_key_env") val apiKeyEnv: String = "",
+    @SerializedName("api_key_configured") val apiKeyConfigured: Boolean = false,
+    @SerializedName("duration_seconds") val durationSeconds: Int = 60,
+    @SerializedName("chunk_seconds") val chunkSeconds: Int = 30,
+    @SerializedName("width") val width: Int = 1280,
+    @SerializedName("height") val height: Int = 720,
+    @SerializedName("resolution_label") val resolutionLabel: String = "720p",
+    @SerializedName("aspect_ratio") val aspectRatio: String = "16:9",
+    @SerializedName("native_fps") val nativeFps: Int = 24,
+    @SerializedName("target_fps") val targetFps: Int = 60,
+    @SerializedName("interpolation") val interpolation: String = "ffmpeg",
+    @SerializedName("generate_audio") val generateAudio: Boolean = true,
+    @SerializedName("global_prompt") val globalPrompt: String = "",
+    @SerializedName("segment_prompts") val segmentPrompts: List<String> = emptyList(),
+)
+
+data class AgentChatResponse(
+    @SerializedName("mode") val mode: String = "local_planner",
+    @SerializedName("reply") val reply: String = "",
+    @SerializedName("model_used") val modelUsed: String = "",
+    @SerializedName("plan") val plan: AgentStoryboardPlan? = null,
 )

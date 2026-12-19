@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.openframestudio.video.data.InterpolationEngine
 import com.openframestudio.video.data.StudioPresets
 import com.openframestudio.video.ui.theme.CinemaAmber
+import com.openframestudio.video.ui.theme.CinemaEmerald
 import com.openframestudio.video.ui.theme.CinemaSurface
 import com.openframestudio.video.ui.theme.CinemaSurfaceVariant
 import kotlin.math.roundToInt
@@ -66,16 +67,20 @@ fun GenerateTab(
         if (uri != null) viewModel.uploadStartImage(uri)
     }
 
-    val scrollState = rememberScrollState()
-    val isSeedance = state.capabilities?.engineMode == "seedance25"
-    val maxChunk = state.capabilities?.maxChunkSeconds ?: 20
+    val activeMeta = StudioPresets.defaultModels.firstOrNull { it.id == state.selectedProvider }
+    val activeInfo = state.activeProviderInfo
+    val maxChunk = state.activeMaxChunkSeconds
     val clampedChunk = state.chunkSeconds.coerceIn(4, maxChunk)
     val estimatedSegments = StudioPresets.estimateSegmentCount(state.durationSeconds, clampedChunk)
+    val activeDisplayName = activeInfo?.displayName ?: activeMeta?.displayName ?: state.selectedProvider
+    val activeKeyEnv = state.apiKeyEnvOverrideInput.ifBlank {
+        activeInfo?.apiKeyEnv ?: activeMeta?.defaultKeyEnv ?: "API_KEY"
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -98,35 +103,64 @@ fun GenerateTab(
                             color = CinemaAmber,
                         )
                         Text(
-                            "Point this app at your self-hosted GPU backend (no login or API fees).",
+                            "Connect to your Seedance 2.5 Studio backend to name your API keys and generate videos.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     TextButton(onClick = onGoToServer) { Text("Setup") }
                 }
             }
-        } else if (state.capabilities.isDemoMode) {
+        } else if (activeInfo != null && !activeInfo.isDemo && !activeInfo.apiKeyConfigured && state.apiKeyEnvOverrideInput.isBlank()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = CinemaAmber.copy(alpha = 0.14f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = "DEMO MODE ACTIVE: backend is rendering synthetic FFmpeg test patterns for connectivity testing (not AI video).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CinemaAmber,
-                    modifier = Modifier.padding(12.dp),
-                )
+                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "$activeDisplayName expects env var '${activeInfo.apiKeyEnv}' on the server. Set or rename it in Server tab.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CinemaAmber,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onGoToServer) { Text("Keys") }
+                }
             }
-        } else if (isSeedance && !state.capabilities.seedanceApiKeyConfigured) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CinemaAmber.copy(alpha = 0.14f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = CinemaSurface),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("AI Video Model", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StudioPresets.defaultModels.forEach { model ->
+                        val info = state.providerInfo(model.id)
+                        val keyReady = info?.apiKeyConfigured == true
+                        FilterChip(
+                            selected = state.selectedProvider == model.id,
+                            onClick = { viewModel.selectProvider(model.id) },
+                            label = { Text(if (keyReady) "${model.shortName} • Ready" else model.shortName) },
+                        )
+                    }
+                }
                 Text(
-                    text = "Missing server API key: set environment variable '${state.capabilities.seedanceApiKeyEnv ?: "ARK_API_KEY"}' on your backend server before generating.",
+                    text = activeMeta?.hint ?: "Multi-segment last-frame chaining",
                     style = MaterialTheme.typography.bodySmall,
-                    color = CinemaAmber,
-                    modifier = Modifier.padding(12.dp),
+                    color = if (activeInfo?.apiKeyConfigured == true) CinemaEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = state.apiKeyEnvOverrideInput,
+                    onValueChange = viewModel::updateApiKeyEnvOverride,
+                    label = { Text("Optional API key env var override (default: ${activeInfo?.apiKeyEnv ?: activeMeta?.defaultKeyEnv ?: "API_KEY"})") },
+                    placeholder = { Text("e.g. MY_CUSTOM_KEY") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "References the env var NAME on your server only — secret key values never enter the APK.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -140,8 +174,16 @@ fun GenerateTab(
                 OutlinedTextField(
                     value = state.prompt,
                     onValueChange = viewModel::updatePrompt,
-                    label = { Text("Describe the shot, camera motion, lighting, and sound") },
-                    placeholder = { Text("A tracking shot of a red fox trotting through misty alpine pines at dawn, soft wind and crunching snow") },
+                    label = { Text("Describe scene, camera motion, lighting, and audio") },
+                    placeholder = {
+                        Text(
+                            if (state.selectedProvider == "pixverse_v7") {
+                                "[0.0s] Drone glides over neon bay [10.0s] Dive past skyscrapers..."
+                            } else {
+                                "A tracking shot of a red fox trotting through misty alpine pines at dawn, soft wind and snow crunch"
+                            },
+                        )
+                    },
                     minLines = 3,
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth(),
@@ -149,7 +191,7 @@ fun GenerateTab(
                 OutlinedTextField(
                     value = state.segmentPromptsText,
                     onValueChange = viewModel::updateSegmentPromptsText,
-                    label = { Text("Optional storyboard prompts (one per segment)") },
+                    label = { Text("Optional storyboard prompts (one line per segment)") },
                     placeholder = { Text("Line 1 = segment 1, Line 2 = segment 2...") },
                     minLines = 2,
                     maxLines = 5,
@@ -218,19 +260,14 @@ fun GenerateTab(
                     onValueChange = { viewModel.updateDuration(it.roundToInt()) },
                     valueRange = 4f..120f,
                 )
-                Text("Max seconds per segment: ${clampedChunk}s", style = MaterialTheme.typography.bodySmall)
+                Text("Max seconds per segment: ${clampedChunk}s (model cap ${maxChunk}s)", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = clampedChunk.toFloat(),
                     onValueChange = { viewModel.updateChunkSeconds(it.roundToInt()) },
                     valueRange = 4f..maxChunk.toFloat(),
-                    steps = (maxChunk - 5).coerceAtLeast(0),
                 )
                 Text(
-                    if (isSeedance) {
-                        "Seedance 2.5 supports 4–30s per task. Longer clips chain return_last_frame → first_frame across multiple billed API tasks, then stitch with FFmpeg."
-                    } else {
-                        "LTX-2.5 generates each segment natively and chains segment N from the final frame of segment N-1, then stitches with FFmpeg."
-                    },
+                    "$activeDisplayName chains segments using the previous shot's final frame for continuity and stitches them with FFmpeg. Tip: use the Agent tab to write multi-scene scripts automatically.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -251,6 +288,13 @@ fun GenerateTab(
                             label = { Text(preset.label) },
                         )
                     }
+                }
+                if (state.selectedProvider == "kling_4_5") {
+                    Text(
+                        "Note: Kling 4.5 Preview supports 480p and 1080p (720p selections auto-upgrade to 1080p).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CinemaAmber,
+                    )
                 }
 
                 HorizontalDivider()
@@ -281,34 +325,8 @@ fun GenerateTab(
                         )
                     }
                 }
-                if (state.targetFps > state.nativeFps && state.interpolation != InterpolationEngine.NONE) {
-                    val modelLabel = if (isSeedance) "Seedance 2.5" else "LTX-2.5"
-                    Text(
-                        "Native $modelLabel output is ~${state.nativeFps} fps; ${state.targetFps} fps is synthesized via ${state.interpolation.label}. High frame rates (120/144 fps) create larger files and may be capped at 60 fps by some mobile decoders.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
 
                 HorizontalDivider()
-
-                if (!isSeedance) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Two-stage x2 latent upscale", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "Half-res stage 1 + x2 latent refine (slower, sharper)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(checked = state.twoStageUpscale, onCheckedChange = viewModel::toggleTwoStageUpscale)
-                    }
-                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -318,7 +336,7 @@ fun GenerateTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Generate synchronized audio", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            if (isSeedance) "Native Seedance 2.5 audio track" else "48 kHz stereo audio from LTX-2.5 vocoder",
+                            "Native audio track from $activeDisplayName",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -343,25 +361,25 @@ fun GenerateTab(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Execution Plan Preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Output: ${plan.outputWidth}×${plan.outputHeight} • ${plan.segments.size} segment(s) • ${plan.actualNativeDurationSeconds}s",
+                        "Plan Preview • ${plan.providerDisplayName}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Key env: ${plan.apiKeyEnv} (${if (plan.apiKeyConfigured) "configured" else "missing"})",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        "Frame rate: ${plan.nativeFps} fps native → ${plan.targetFps} fps (${plan.interpolation}, ${plan.interpolationFactor}×)",
+                        "Output: ${plan.outputWidth}×${plan.outputHeight} (${plan.resolutionTier}, ${plan.aspectRatio}) • ${plan.segments.size} segment(s) • ${plan.actualNativeDurationSeconds}s",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        "Frames: ${plan.totalNativeFrames} native → ~${plan.estimatedOutputFrames} output",
+                        "Frame rate: ${plan.nativeFps} → ${plan.targetFps} fps (${plan.interpolation}, ${plan.interpolationFactor}×)",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     plan.warnings.forEach { warning ->
-                        Text(
-                            "• $warning",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CinemaAmber,
-                        )
+                        Text("• $warning", style = MaterialTheme.typography.bodySmall, color = CinemaAmber)
                     }
                 }
             }
@@ -394,7 +412,7 @@ fun GenerateTab(
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Generate Video")
+                Text("Generate ($activeKeyEnv)")
             }
         }
 

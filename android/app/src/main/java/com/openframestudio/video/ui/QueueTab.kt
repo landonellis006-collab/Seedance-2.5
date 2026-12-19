@@ -165,6 +165,17 @@ private fun JobCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Text(
+                            text = job.providerDisplayName.ifBlank { StudioPresets.modelDisplayName(job.provider) },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                        )
+                    }
                     if (job.isSyntheticDemo) {
                         Surface(
                             color = CinemaAmber.copy(alpha = 0.18f),

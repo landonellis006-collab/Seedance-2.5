@@ -1,7 +1,7 @@
-"""Opt-in synthetic test-pattern engine (ENGINE_MODE=demo) for GPU-less smoke testing.
+"""Opt-in synthetic test-pattern engine (DEFAULT_PROVIDER=demo) for smoke testing.
 
 Clearly labelled as synthetic demo output everywhere in the API and UI. Never pretends
-to run LTX-2.5 or any AI video model.
+to call Seedance 2.5, HappyWan Prime, Kling 4.5, or PixVerse V7.
 """
 
 from __future__ import annotations

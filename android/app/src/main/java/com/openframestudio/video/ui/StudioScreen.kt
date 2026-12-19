@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -14,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +60,7 @@ fun StudioScreen(viewModel: StudioViewModel) {
     val tabs = remember {
         listOf(
             NavTab("Generate", Icons.Rounded.AutoAwesome),
+            NavTab("Agent", Icons.Rounded.Chat),
             NavTab("Queue", Icons.Rounded.VideoLibrary),
             NavTab("Server", Icons.Rounded.Dns),
         )
@@ -71,23 +72,16 @@ fun StudioScreen(viewModel: StudioViewModel) {
         }
     }
 
+    val readyCount = state.capabilities?.providers?.count { !it.isDemo && it.apiKeyConfigured } ?: 0
     val statusColor = when {
         state.capabilities == null -> CinemaRose
-        state.capabilities?.isDemoMode == true -> CinemaAmber
-        state.capabilities?.engineMode == "seedance25" && state.capabilities?.seedanceApiKeyConfigured == false -> CinemaAmber
+        readyCount == 0 -> CinemaAmber
         else -> CinemaEmerald
     }
     val statusText = when {
         state.connectionChecking -> "Checking..."
         state.capabilities == null -> "Offline"
-        state.capabilities?.isDemoMode == true -> "DEMO"
-        state.capabilities?.engineMode == "seedance25" -> "Seedance 2.5"
-        else -> "LTX-2.5"
-    }
-    val subtitleText = when (state.capabilities?.engineMode) {
-        "seedance25" -> "Seedance 2.5 Ark API (${state.capabilities?.seedanceApiKeyEnv ?: "ARK_API_KEY"})"
-        "demo" -> "Synthetic FFmpeg demo mode"
-        else -> "Self-hosted LTX-2.5 open-weights client"
+        else -> "$readyCount/4 keys"
     }
 
     Scaffold(
@@ -103,12 +97,12 @@ fun StudioScreen(viewModel: StudioViewModel) {
                 title = {
                     Column {
                         Text(
-                            text = "OpenFrame Studio",
+                            text = "Seedance 2.5 Studio",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = subtitleText,
+                            text = "Seedance 2.5 • HappyWan Prime • Kling 4.5 • PixVerse V7",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -145,7 +139,7 @@ fun StudioScreen(viewModel: StudioViewModel) {
         bottomBar = {
             NavigationBar(containerColor = CinemaSurface) {
                 tabs.forEachIndexed { index, tab ->
-                    val label = if (index == 1 && state.jobs.any { it.isActive }) {
+                    val label = if (index == 2 && state.jobs.any { it.isActive }) {
                         "Queue (${state.jobs.count { it.isActive }})"
                     } else {
                         tab.label
@@ -154,7 +148,7 @@ fun StudioScreen(viewModel: StudioViewModel) {
                         selected = selectedTab == index,
                         onClick = {
                             selectedTab = index
-                            if (index == 1) viewModel.refreshJobs(silent = true)
+                            if (index == 2) viewModel.refreshJobs(silent = true)
                         },
                         icon = { Icon(tab.icon, contentDescription = tab.label) },
                         label = { Text(label) },
@@ -172,10 +166,16 @@ fun StudioScreen(viewModel: StudioViewModel) {
                 0 -> GenerateTab(
                     state = state,
                     viewModel = viewModel,
-                    onGoToQueue = { selectedTab = 1 },
-                    onGoToServer = { selectedTab = 2 },
+                    onGoToQueue = { selectedTab = 2 },
+                    onGoToServer = { selectedTab = 3 },
                 )
-                1 -> QueueTab(
+                1 -> AgentTab(
+                    state = state,
+                    viewModel = viewModel,
+                    onGoToGenerate = { selectedTab = 0 },
+                    onGoToQueue = { selectedTab = 2 },
+                )
+                2 -> QueueTab(
                     state = state,
                     viewModel = viewModel,
                 )

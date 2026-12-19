@@ -1,6 +1,4 @@
-# Lightweight FastAPI + FFmpeg image for Seedance 2.5 API (ENGINE_MODE=seedance25)
-# and synthetic smoke testing (ENGINE_MODE=demo).
-# For self-hosted GPU LTX-2.5 inference (ENGINE_MODE=ltx25), use backend/Dockerfile instead.
+# Lightweight FastAPI + FFmpeg image for Seedance 2.5, HappyWan Prime, Kling 4.5, and PixVerse V7.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -18,8 +16,7 @@ RUN pip install --upgrade pip && pip install --no-cache-dir .
 
 ENV HOST=0.0.0.0 \
     PORT=8000 \
-    ENGINE_MODE=seedance25 \
-    SEEDANCE_API_KEY_ENV=ARK_API_KEY \
+    DEFAULT_PROVIDER=seedance25 \
     DATA_DIR=/app/data \
     OUTPUT_DIR=/app/outputs \
     UPLOAD_DIR=/app/uploads
