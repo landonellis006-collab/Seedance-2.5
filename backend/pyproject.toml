@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open-generative-video-models-backend"
-version = "2.1.0"
+version = "2.2.0"
 description = "FastAPI backend & AI Director Agent for Seedance 2.6, HappyWan Prime, Kling 4.5, and PixVerse V7 with 4-120s chaining and FFmpeg/RIFE interpolation up to 144 fps"
 requires-python = ">=3.11"
 dependencies = [

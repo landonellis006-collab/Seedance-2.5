@@ -267,6 +267,7 @@
       </a>
       <nav class="nav-links">
         <a href="#releases">Releases</a>
+        <a href="#free">Free &amp; No Login</a>
         <a href="#models">Models</a>
         <a href="#docker">Docker &amp; Packages</a>
         <a id="nav-repo" href="https://github.com/landonellis006-collab/Seedance-2.5" target="_blank" rel="noopener">GitHub Repo</a>
@@ -276,17 +277,17 @@
 
   <main id="top" class="container">
     <section class="hero">
-      <div class="pill" id="latest-pill">Latest release: v2.1.0</div>
+      <div class="pill" id="latest-pill">Latest release: v2.2.0</div>
       <h1>Android Video Studio &amp; AI Director Agent</h1>
       <p class="lead">
         Generate <strong>4–120 second</strong> multi-segment videos up to <strong>144 fps</strong> across
         <strong>Seedance 2.6</strong>, <strong>HappyWan Prime</strong>, <strong>Kling 4.5</strong>, and
         <strong>PixVerse V7</strong> separately — using your own <strong>user-named API key environment variables</strong>
-        on your server.
+        on your server. <strong>No login, no account, no subscription, no ads</strong>, and no bundled keys — MIT licensed, free forever.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" id="hero-apk" href="https://github.com/landonellis006-collab/Seedance-2.5/releases/download/v2.1.0/openframe-studio-v2.1.0-debug.apk">
-          Download Android APK (v2.1.0)
+        <a class="btn btn-primary" id="hero-apk" href="https://github.com/landonellis006-collab/Seedance-2.5/releases/download/v2.2.0/open-generative-video-models-v2.2.0-debug.apk">
+          Download Android APK (v2.2.0)
         </a>
         <a class="btn" id="hero-releases" href="https://github.com/landonellis006-collab/Seedance-2.5/releases" target="_blank" rel="noopener">
           All GitHub Releases
@@ -297,6 +298,32 @@
       </div>
       <div class="warn-box">
         <strong>Security note:</strong> Never store raw API key values inside the APK, Git, or chat. Keys live solely in server environment variables; the app only references their <em>names</em> (e.g., <code>ARK_API_KEY</code>, <code>DASHSCOPE_API_KEY</code>, <code>KLING_API_KEY</code>, <code>PIXVERSE_API_KEY</code>).
+      </div>
+    </section>
+
+    <section id="free">
+      <h2>Free, No Login, Two Ways to Run</h2>
+      <div class="grid-4">
+        <div class="card">
+          <h3>Bring your own named key</h3>
+          <div class="meta">Real vendor renders</div>
+          <p class="status-note">Export e.g. <code>MY_SEEDANCE_KEY</code> on your own server and type only the <em>name</em> into the app. Keys never enter the APK, this site, or Git.</p>
+        </div>
+        <div class="card">
+          <h3>Zero-key demo mode</h3>
+          <div class="meta">No keys at all</div>
+          <p class="status-note">Start the backend with <code>ENABLE_DEMO_PROVIDER=true</code> and pick <strong>Synthetic Demo</strong> to exercise the full 4–120s / 144 fps pipeline offline. Output is labelled synthetic test-pattern video, not AI footage.</p>
+        </div>
+        <div class="card">
+          <h3>No account, ever</h3>
+          <div class="meta">No login · no subscription</div>
+          <p class="status-note">There is no sign-up, no paywall, no telemetry service. Point the APK at your own backend URL and go.</p>
+        </div>
+        <div class="card">
+          <h3>Honest about costs</h3>
+          <div class="meta">Vendor billing is yours</div>
+          <p class="status-note">Seedance 2.6 / HappyWan Prime / Kling 4.5 / PixVerse V7 renders bill <em>your</em> vendor account. Nobody can generate those commercially for $0 — this project charges nothing on top.</p>
+        </div>
       </div>
     </section>
 
@@ -409,6 +436,18 @@
       }
 
       var FALLBACK_RELEASES = [
+        {
+          tag_name: "v2.2.0",
+          name: "Open Generative Video Models v2.2.0",
+          published_at: "2026-12-20T00:00:00Z",
+          html_url: repoUrl + "/releases/tag/v2.2.0",
+          assets: [
+            { name: "open-generative-video-models-v2.2.0-debug.apk", size: 20987400, browser_download_url: repoUrl + "/releases/download/v2.2.0/open-generative-video-models-v2.2.0-debug.apk" },
+            { name: "open_generative_video_models_backend-2.2.0-py3-none-any.whl", size: 43000, browser_download_url: repoUrl + "/releases/download/v2.2.0/open_generative_video_models_backend-2.2.0-py3-none-any.whl" },
+            { name: "open_generative_video_models_backend-2.2.0.tar.gz", size: 38500, browser_download_url: repoUrl + "/releases/download/v2.2.0/open_generative_video_models_backend-2.2.0.tar.gz" },
+            { name: "SHA256SUMS.txt", size: 342, browser_download_url: repoUrl + "/releases/download/v2.2.0/SHA256SUMS.txt" }
+          ]
+        },
         {
           tag_name: "v2.1.0",
           name: "Open Generative Video Models v2.1.0",
