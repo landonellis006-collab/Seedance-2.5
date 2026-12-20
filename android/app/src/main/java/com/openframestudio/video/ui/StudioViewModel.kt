@@ -43,7 +43,7 @@ data class AgentUiMessage(
 )
 
 data class StudioUiState(
-    val serverUrlInput: String = ServerSettings.DEFAULT_SERVER_URL,
+    val serverUrlInput: String = "",
     val bearerTokenInput: String = "",
     val activeSettings: ServerSettings = ServerSettings(),
     val capabilities: CapabilitiesResponse? = null,
@@ -131,8 +131,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             bearerTokenInput = saved.bearerToken,
                         )
                     }
-                    testConnection(silent = true)
-                    refreshJobs(silent = true)
+                    // The emulator suggestion is not an automatically configured backend.
+                    // Avoid displaying a connection error before the user opts into server mode.
+                    if (saved.serverUrl.isNotBlank() &&
+                        saved.serverUrl != ServerSettings.DEFAULT_SERVER_URL) {
+                        testConnection(silent = true)
+                        refreshJobs(silent = true)
+                    }
                 } else {
                     _uiState.update { it.copy(activeSettings = saved) }
                 }
@@ -157,7 +162,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _messages.tryEmit(message)
     }
 
-    fun updateServerUrlInput(value: String) = _uiState.update { it.copy(serverUrlInput = value) }
+    fun updateServerUrlInput(value: String) = _uiState.update { it.copy(serverUrlInput = value, connectionError = null) }
     fun updateBearerTokenInput(value: String) = _uiState.update { it.copy(bearerTokenInput = value) }
 
     fun saveAndTestServer() {
@@ -217,10 +222,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         capabilities = null,
                         connectionChecking = false,
-                        connectionError = err.message ?: "Could not reach backend.",
+                        connectionError = connectionFailureHint(settings.serverUrl, err, ServerSettings.isEmulator()),
                     )
                 }
-                if (!silent) toast("Connection failed: ${err.message}")
+                if (!silent) toast("Connection failed. See the Server tab for troubleshooting.")
             }
         }
     }
@@ -617,4 +622,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pollingJob?.cancel()
         super.onCleared()
     }
+}
+
+internal fun connectionFailureHint(url: String, error: Exception, emulator: Boolean): String {
+    if (error is com.openframestudio.video.data.BackendApiException) {
+        return when (error.statusCode) {
+            401, 403 -> "Server rejected the request (HTTP ${error.statusCode}). Check the optional server bearer token. This is not a video provider API key."
+            else -> "Server responded with HTTP ${error.statusCode}: ${error.message}. Verify that this URL points to the Open Generative Video Models backend."
+        }
+    }
+    if (url.startsWith("http://10.0.2.2:8000")) {
+        return if (emulator) {
+            "Cannot reach the backend at $url. Start the FastAPI server on your computer with --host 0.0.0.0 --port 8000, then test http://localhost:8000/health on that computer. 10.0.2.2 does not start the server or provide API keys."
+        } else {
+            "10.0.2.2 works only inside the Android Emulator. On a phone, replace it with your computer's LAN IP (for example http://192.168.1.50:8000), connect both devices to the same network, and start the backend with --host 0.0.0.0 --port 8000."
+        }
+    }
+    return "Cannot reach $url: ${error.message ?: "network request failed"}. Check that the backend is running, /health opens from this device, the address and port are correct, and your firewall permits connections."
 }
