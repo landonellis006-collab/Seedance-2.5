@@ -162,6 +162,22 @@ Every push to `main` (and every `v*` tag) rebuilds it in CI: `Build Android APK 
 | Description / bio + website field | copy-paste block above (Settings → General) |
 | Pages site enablement | *Settings → Pages → Source: GitHub Actions* |
 
+## Launch Kit (docs, tracker, deck, catalogue)
+
+Every launch artefact for v2.2.0, so nothing has to be rewritten from scratch:
+
+| Artefact | Where |
+| --- | --- |
+| Launch brief — repo name, bio, website, topics, model table, key-naming rules, Docker command | [Google Doc](https://docs.google.com/document/d/1-RwID327WSTpzid2F0Cbzcju6IGMmK3VvRTNiUmwsOk/edit) |
+| Release & package tracker (Releases, Packages, AI Video Models, API Key Names, Launch Checklist) | [Google Sheet](https://docs.google.com/spreadsheets/d/162PSS_H-atJWf7Jxi9hZvPXVNd4WtKj8zM8PvF4S2Cw/edit) |
+| Six-slide launch deck | [Google Slides](https://docs.google.com/presentation/d/1KQg6tRxrl-Qe0IcWweW5-1JCgGl8_aTOe7t4DjHoK4U/edit) |
+| Launch kit folder (website source + README) | [Google Drive](https://drive.google.com/drive/folders/1qZ1idtxDD-FwO64P95kRhnWs0L6KBZXv) |
+| Model/release catalogue for the website's live release feed | Supabase project `open-generative-video-models` — `video_models`, `releases`, `key_name_recipes` (public read via RLS) |
+| Launch announcement email (draft, not sent) | Gmail draft in `landonellis006@gmail.com` |
+| Blog post | **Blocked** — the connected WordPress token is read-only (`rest_cannot_create`) |
+
+The Supabase tables are what the releases page reads its live feed from, and they store only public facts: model ids, vendor endpoints, per-shot limits, resolutions, and the *names* of key environment variables — never a key value.
+
 ---
 
 ## Verification
