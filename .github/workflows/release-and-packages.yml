@@ -82,13 +82,13 @@ jobs:
       - name: Rename APK with tag
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
-          cp app/build/outputs/apk/debug/app-debug.apk "openframe-studio-${TAG}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "open-generative-video-models-${TAG}-debug.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: release-android-apk
-          path: android/openframe-studio-*-debug.apk
+          path: android/open-generative-video-models-*-debug.apk
           if-no-files-found: error
 
   docker-package:
@@ -162,7 +162,9 @@ jobs:
           ## Open Generative Video Models ${TAG}
 
           ### Release Assets
-          - **Android APK:** \`openframe-studio-${TAG}-debug.apk\` (Android 8.0 / API 26+, debug-signed for sideloading)
+          - **Android APK:** \`open-generative-video-models-${TAG}-debug.apk\` (Android 8.0 / API 26+, debug-signed for sideloading)
+          - **Releases website:** https://${GITHUB_REPOSITORY_OWNER}.github.io/Open-Generative-Video-Models/
+          - **All releases:** https://github.com/${GITHUB_REPOSITORY}/releases
           - **Python Backend Package:** \`open_generative_video_models_backend-*.whl\` and \`.tar.gz\`
           - **Checksums:** \`SHA256SUMS.txt\`
 

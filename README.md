@@ -2,10 +2,25 @@
 
 Android video studio & FastAPI backend supporting **4 separate AI video models** — **Seedance 2.6**, **HappyWan Prime**, **Kling 4.5**, and **PixVerse V7** — each using **user-named API key environment variables** on your own server, plus an **AI Director Chatbot Agent** for planning and launching **4–120 second** multi-segment videos up to **144 fps**.
 
-**Releases Website (GitHub Pages):**
-* Before repo rename: `https://landonellis006-collab.github.io/Seedance-2.5/` *(enable **Settings → Pages → Source: GitHub Actions** once)*
-* After renaming to `Open-Generative-Video-Models`: `https://landonellis006-collab.github.io/Open-Generative-Video-Models/`
-* Direct GitHub Releases: `https://github.com/landonellis006-collab/Seedance-2.5/releases`
+### Download / Website
+
+| What | Link |
+| --- | --- |
+| **Releases website** (GitHub Pages) | https://landonellis006-collab.github.io/Open-Generative-Video-Models/ |
+| **Direct APK download** | https://github.com/landonellis006-collab/Seedance-2.5/releases/latest |
+| **All releases** | https://github.com/landonellis006-collab/Seedance-2.5/releases |
+| **Packages** (Docker image, GitHub Packages) | https://github.com/landonellis006-collab?tab=packages |
+
+Both the pages site and the release links keep working after the repository is renamed to **`Open-Generative-Video-Models`** — GitHub redirects the old URLs, and the pages site auto-detects its own owner/repo name at runtime.
+
+### No account, no subscription
+
+The APK has **no login, no sign-up, no subscription, and no ads**. It never contains an API key. You either:
+
+* **Bring your own named key** — set one environment variable on your own backend and tell the app only its **name** (e.g. `MY_SEEDANCE_KEY`). No key is ever typed into the APK, committed to Git, or sent to us.
+* **Run with zero keys** — start the backend with `ENABLE_DEMO_PROVIDER=true` and pick the **Synthetic Demo** provider. It renders clearly-labelled test-pattern video locally with FFmpeg so you can exercise the whole 4–120s / 144 fps pipeline without paying anyone.
+
+> **Honest note:** real Seedance 2.6 / HappyWan Prime / Kling 4.5 / PixVerse V7 renders are produced by those vendors' paid APIs — running them still consumes *your* key and *your* vendor credits. This project is free (MIT): it never charges you, never proxies your traffic, and never bundles someone else's key. The zero-key Synthetic Demo mode is not AI-generated footage.
 
 > **Security rule:** Never paste raw API key values into chat, Git, or the APK. Secret keys live exclusively in your server's environment variables; the app only references their **names** (e.g. `MY_SEEDANCE_KEY`, `MY_HAPPYWAN_KEY`, `MY_KLING_KEY`, `MY_PIXVERSE_KEY`, `MY_LLM_KEY`).
 
@@ -55,6 +70,7 @@ Open the **Agent** tab in the Android app (or `POST /api/v1/agent/chat`) to plan
 
 ```bash
 docker run --rm -p 8000:8000 \
+  -e ENABLE_DEMO_PROVIDER=true \
   -e SEEDANCE_API_KEY_ENV=MY_SEEDANCE_KEY -e MY_SEEDANCE_KEY="$MY_SEEDANCE_KEY" \
   -e HAPPYWAN_API_KEY_ENV=MY_HAPPYWAN_KEY -e MY_HAPPYWAN_KEY="$MY_HAPPYWAN_KEY" \
   -e KLING_API_KEY_ENV=MY_KLING_KEY -e MY_KLING_KEY="$MY_KLING_KEY" \
@@ -62,6 +78,9 @@ docker run --rm -p 8000:8000 \
   -e CHATBOT_API_KEY_ENV=MY_LLM_KEY -e MY_LLM_KEY="$MY_LLM_KEY" \
   ghcr.io/landonellis006-collab/open-generative-video-models-backend:latest
 ```
+
+Drop any `-e MY_*` pairing you do not need. With every key pair removed and `ENABLE_DEMO_PROVIDER=true`, the container still serves the full API and the APK can render zero-key **Synthetic Demo** clips.
+
 
 ### Option B: Local Python (requires `ffmpeg`)
 
@@ -82,17 +101,63 @@ You can also rename any provider's env-var **name** (or the chatbot's env-var **
 
 ---
 
+## Repository Identity — Name & Bio (copy-paste for GitHub Settings)
+
+**Repository name**
+
+```
+Open-Generative-Video-Models
+```
+
+**Repository description ("bio", max 350 chars)**
+
+```
+Free & open-source (MIT) Android + FastAPI video studio with 4 switchable AI video models — Seedance 2.6, HappyWan Prime, Kling 4.5 and PixVerse V7. Generate 4–120s multi-shot videos up to 144 fps. No accounts, no subscriptions. Name your own API-key env vars; zero-key demo mode included.
+```
+
+**Website field (Settings → General → Website)**
+
+```
+https://landonellis006-collab.github.io/Open-Generative-Video-Models/
+```
+
+**Topics**
+
+```
+ai-video, text-to-video, seedance, happywan, kling, pixverse, android, kotlin, fastapi, ffmpeg, frame-interpolation, generative-ai
+```
+
+### Renaming the repository
+
+The connected GitHub App does not have repository-administration scope, so the rename itself must be done once in the GitHub UI:
+
+1. **Settings → General → Repository name** → `Open-Generative-Video-Models` → **Rename**.
+2. Paste the description and website above.
+3. **Settings → Pages → Source: GitHub Actions** (the `pages.yml` workflow also self-enables Pages on its next run).
+
+Nothing else needs editing: this repository's workflow YAML uses `${{ github.repository }}`, the pages site re-derives its own owner/repo at runtime, and GitHub permanently redirects the old repository/release URLs.
+
 ## Building the Android APK
 
-1. Open the repository's **Actions** tab on GitHub and download `openframe-studio-debug-apk` from the latest green workflow run (or download from **Releases**).
-2. Or build locally in Android Studio / Gradle (JDK 17 + Android SDK API 35):
+* **Download** the signed-for-sideloading debug APK from the [latest release](https://github.com/landonellis006-collab/Seedance-2.5/releases/latest) or from the [releases website](https://landonellis006-collab.github.io/Open-Generative-Video-Models/).
+* **Build from source** in Android Studio / Gradle (JDK 17 + Android SDK API 35):
 
 ```bash
 cd android
-gradle assembleDebug
+gradle assembleDebug        # -> app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Install the APK on your Android device (API 26+), open **Server**, enter your backend URL (`http://192.168.x.x:8000` on Wi-Fi or `http://10.0.2.2:8000` in Android Emulator), tap **Save & Test Connection**, and confirm your named API key env vars show **Set**.
+Every push to `main` (and every `v*` tag) rebuilds it in CI: `Build Android APK & Test Backend` uploads the APK as a workflow artifact, and `Publish Release & Packages` attaches the APK, the Python wheel/sdist, `SHA256SUMS.txt`, and the GHCR container image to the GitHub Release.
+
+## Launch Checklist (releases, packages, name, bio, website)
+
+| Step | Status |
+| --- | --- |
+| GitHub Release with APK + Python package + checksums | `Publish Release & Packages` workflow, tag `v2.2.0` |
+| Container package | `ghcr.io/landonellis006-collab/open-generative-video-models-backend:latest` |
+| Releases website | GitHub Pages workflow (`docs/`), self-enables Pages |
+| Repository name | *awaiting manual rename click* (see above) |
+| Description / bio + website field | copy-paste block above |
 
 ---
 
