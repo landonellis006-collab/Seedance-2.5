@@ -157,7 +157,7 @@ Every push to `main` (and every `v*` tag) rebuilds it in CI: `Build Android APK 
 | --- | --- |
 | GitHub Release with APK + Python package + checksums | `Publish Release & Packages` workflow, tag `v2.2.0` |
 | Container package | `ghcr.io/landonellis006-collab/open-generative-video-models-backend:latest` |
-| Releases website | GitHub Pages workflow (`docs/`), self-enables Pages |
+| Releases website | `docs/` → GitHub Pages workflow (enable Pages once in Settings) |
 | Repository name | *one-click rename in Settings* (see above — needs Administration permission) |
 | Description / bio + website field | copy-paste block above (Settings → General) |
 | Pages site enablement | *Settings → Pages → Source: GitHub Actions* |
