@@ -7,6 +7,10 @@ on:
     paths:
       - "docs/**"
       - ".github/workflows/pages.yml"
+  # Daily safety net: as soon as Pages is enabled in repository settings, the site
+  # deploys on its own without anyone re-running a workflow by hand.
+  schedule:
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 permissions:
