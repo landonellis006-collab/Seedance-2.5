@@ -131,9 +131,11 @@ ai-video, text-to-video, seedance, happywan, kling, pixverse, android, kotlin, f
 
 The connected GitHub App does not have repository-administration scope, so the rename itself must be done once in the GitHub UI:
 
-1. **Settings → General → Repository name** → `Open-Generative-Video-Models` → **Rename**.
-2. Paste the description and website above.
-3. **Settings → Pages → Source: GitHub Actions** (the `pages.yml` workflow also self-enables Pages on its next run).
+1. **Settings → General → Repository name** → `Open-Generative-Video-Models` → **Rename** (https://github.com/landonellis006-collab/Seedance-2.5/settings).
+2. Paste the description, website and topics above on the same page.
+3. **Settings → Pages → Build and deployment → Source: GitHub Actions** (https://github.com/landonellis006-collab/Seedance-2.5/settings/pages). Then run **Actions → Deploy Releases Website → Run workflow** once — the site goes live immediately. A daily schedule also redeploys it automatically, so nothing breaks if you forget.
+
+Steps 1–3 need the repository **Administration** permission, which the connected Arena GitHub App does not hold (it can push code, open PRs, publish releases, packages and run workflows, but it cannot rename a repo, edit its description, or enable Pages).
 
 Nothing else needs editing: this repository's workflow YAML uses `${{ github.repository }}`, the pages site re-derives its own owner/repo at runtime, and GitHub permanently redirects the old repository/release URLs.
 
@@ -156,8 +158,9 @@ Every push to `main` (and every `v*` tag) rebuilds it in CI: `Build Android APK 
 | GitHub Release with APK + Python package + checksums | `Publish Release & Packages` workflow, tag `v2.2.0` |
 | Container package | `ghcr.io/landonellis006-collab/open-generative-video-models-backend:latest` |
 | Releases website | GitHub Pages workflow (`docs/`), self-enables Pages |
-| Repository name | *awaiting manual rename click* (see above) |
-| Description / bio + website field | copy-paste block above |
+| Repository name | *one-click rename in Settings* (see above — needs Administration permission) |
+| Description / bio + website field | copy-paste block above (Settings → General) |
+| Pages site enablement | *Settings → Pages → Source: GitHub Actions* |
 
 ---
 
