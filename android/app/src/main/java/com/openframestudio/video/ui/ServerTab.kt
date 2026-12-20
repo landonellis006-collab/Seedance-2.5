@@ -50,6 +50,8 @@ fun ServerTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        DirectProviders()
+
         Card(
             colors = CardDefaults.cardColors(containerColor = CinemaSurface),
             modifier = Modifier.fillMaxWidth(),
@@ -60,6 +62,14 @@ fun ServerTab(
                     "Point the app at your Open Generative Video Models FastAPI backend (Docker, LAN, Tailscale, or cloud VM). Secret API key values live strictly on the server — you only name the env vars here.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "10.0.2.2 is only the Android Emulator's route to a backend running on the same computer. " +
+                        "On a physical phone, enter your computer's LAN IP (for example http://192.168.1.50:8000) " +
+                        "while both devices are on the same network, or use a reachable HTTPS/Tailscale URL. " +
+                        "This address does not supply an API key or start a server.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CinemaAmber,
                 )
                 OutlinedTextField(
                     value = state.serverUrlInput,

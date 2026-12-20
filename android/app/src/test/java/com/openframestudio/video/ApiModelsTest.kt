@@ -7,6 +7,7 @@ import com.openframestudio.video.data.GenerateRequest
 import com.openframestudio.video.data.InterpolationEngine
 import com.openframestudio.video.data.ProviderConfigUpdate
 import com.openframestudio.video.data.StudioPresets
+import com.openframestudio.video.data.ServerSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,12 @@ class ApiModelsTest {
         assertEquals(3, StudioPresets.estimateSegmentCount(120, 45))
         assertEquals(2, StudioPresets.estimateSegmentCount(120, 60))
         assertEquals(1, StudioPresets.estimateSegmentCount(4, 30))
+    }
+
+    @Test
+    fun defaultServerUrl_isOnlyPrepopulatedInEmulator() {
+        assertEquals("http://10.0.2.2:8000", ServerSettings.defaultUrl(true))
+        assertEquals("", ServerSettings.defaultUrl(false))
     }
 
     @Test

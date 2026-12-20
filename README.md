@@ -170,3 +170,11 @@ Every push to `main` (and every `v*` tag) rebuilds it in CI: `Build Android APK 
 cd backend
 pytest tests -v
 ```
+
+### Server tab says “Connection error” at `http://10.0.2.2:8000`?
+
+That address is **only** the Android Emulator's shortcut to a server running on the computer hosting the emulator. New installs on physical devices leave the Server URL empty instead of attempting this unreachable address. It is not an automatic API-key connection, and installing the APK does not start the backend. Run the backend as shown above, then open `http://localhost:8000/health` on the computer to verify it is running. In the emulator, keep `http://10.0.2.2:8000` and tap **Save & Test Connection**. On a physical phone, change the Server URL to `http://<your-computer-LAN-IP>:8000` (both devices on the same network; allow port 8000 through your firewall), or use a reachable HTTPS/Tailscale endpoint. Do not use `localhost` or `10.0.2.2` on a physical phone. The optional **server bearer token** is separate from video provider keys; provider key *values* must be configured in the backend environment, not pasted into the app.
+
+### Direct provider mode (no computer backend)
+
+The Android **Server** tab also offers **Direct provider mode**. Save each of your four *actual* vendor API credentials on your device (never share them in chat or commit them to Git), enter a prompt, and tap Generate for Seedance 2.6, HappyWan Prime, Kling 4.5, or PixVerse V7. Credentials are encrypted using Android Keystore, backup is disabled, and requests use the selected provider's HTTPS API. Saving a credential is **not** an authentication test; only a successful provider request demonstrates access. Direct mode currently supports one 5-second text-to-video clip at a time; backend queue, agent, uploads, multi-segment stitching, and interpolation still require the backend. HappyWan accounts that require a workspace-specific URL should enter their official Alibaba Model Studio/QwenCloud HTTPS endpoint. Vendor API access and credits are still necessary.
